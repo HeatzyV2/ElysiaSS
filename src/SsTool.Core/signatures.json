@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "_note": "Starter list, to be maintained by staff. fileNames = weak evidence (name only, severity lowered by one). packages = class paths inside the jar (strong). sha256 = exact file match (strongest). Obfuscated clients (Vape, Doomsday...) need hashes or process/memory signatures: do not rely on names alone.",
+  "entries": [
+    { "name": "Meteor Client", "category": "Cheat client", "severity": "High", "fileNames": ["meteor-client", "meteor client"], "packages": ["meteordevelopment/meteorclient"] },
+    { "name": "Wurst", "category": "Cheat client", "severity": "High", "fileNames": ["wurst"], "packages": ["net/wurstclient"] },
+    { "name": "LiquidBounce", "category": "Cheat client", "severity": "High", "fileNames": ["liquidbounce"], "packages": ["net/ccbluex/liquidbounce"] },
+    { "name": "Aristois", "category": "Cheat client", "severity": "High", "fileNames": ["aristois"], "packages": ["us/aristois", "aristois/"] },
+    { "name": "Impact", "category": "Cheat client", "severity": "High", "fileNames": ["impactclient", "impact client"], "packages": ["clientapi/impact", "net/futureclient/impact"] },
+    { "name": "Future", "category": "Cheat client", "severity": "High", "fileNames": ["futureclient", "future client"], "packages": ["net/futureclient"] },
+    { "name": "RusherHack", "category": "Cheat client", "severity": "High", "fileNames": ["rusherhack"], "packages": ["org/rusherhack"] },
+    { "name": "BleachHack", "category": "Cheat client", "severity": "High", "fileNames": ["bleachhack"], "packages": ["org/bleachhack"] },
+    { "name": "ThunderHack", "category": "Cheat client", "severity": "High", "fileNames": ["thunderhack"], "packages": ["thunder/hack"] },
+    { "name": "Salhack", "category": "Cheat client", "severity": "High", "fileNames": ["salhack"], "packages": ["me/ionar/salhack"] },
+    { "name": "Konas", "category": "Cheat client", "severity": "High", "fileNames": ["konas"], "packages": ["com/konasclient"] },
+    { "name": "Phobos", "category": "Cheat client", "severity": "High", "fileNames": ["phobos"], "packages": ["me/earth/phobos"] },
+    { "name": "Sigma", "category": "Cheat client", "severity": "High", "fileNames": ["sigmaclient", "sigma client"], "packages": [] },
+    { "name": "Rise", "category": "Cheat client", "severity": "High", "fileNames": ["riseclient", "rise client"], "packages": [] },
+    { "name": "Vape", "category": "Cheat client", "severity": "High", "fileNames": ["vape", "vapev4", "vapelite"], "packages": [] },
+    { "name": "Raven", "category": "Cheat client", "severity": "High", "fileNames": ["ravenb", "raven b+", "ravenbplus"], "packages": ["keystrokesmod/raven"] },
+    { "name": "Freecam", "category": "Mod to review (server rules)", "severity": "Medium", "fileNames": ["freecam"], "packages": ["net/xolt/freecam"] },
+    { "name": "Baritone", "category": "Mod to review (server rules)", "severity": "Medium", "fileNames": ["baritone"], "packages": ["baritone/api"] },
+    { "name": "X-Ray", "category": "Mod to review (server rules)", "severity": "Medium", "fileNames": ["xray", "x-ray", "advancedxray"], "packages": ["pro/mikey/xray", "com/xray"] },
+    { "name": "Auto clicker", "category": "Auto clicker", "severity": "Medium", "fileNames": ["autoclicker", "auto clicker", "opautoclicker", "gsautoclicker", "speedautoclicker", "murgee", "fastclicker", "autoclick"], "packages": [] },
+    { "name": "Macro software", "category": "Macro", "severity": "Medium", "fileNames": ["autohotkey", "tinytask", "pulover", "jitbit", "macrorecorder", "xmousebutton"], "packages": [] }
+  ]
+}

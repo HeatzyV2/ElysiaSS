@@ -1,0 +1,76 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace SsTool.Core;
+
+public static class Tool { public const string Version = "0.4.0"; }
+
+public sealed record ReportMeta(DateTimeOffset At, bool Admin, int Instances, string? Note = null);
+
+public sealed record Verdict(int Score, string Label, int High, int Medium, int Low);
+
+public static class Scoring
+{
+    /// <summary>
+    /// Points per distinct (module, title): High 25, Medium 10, Low 3, capped at 100. The same finding in several instances counts once.
+    /// An aid for the staff, never a verdict by itself: the evidence behind it is what decides.
+    /// </summary>
+    public static Verdict Score(IEnumerable<Finding> all)
+    {
+        var d = all.Where(f => f.Severity > Severity.Info).GroupBy(f => (f.Module, f.Title)).Select(g => g.First()).ToList();
+        int Count(Severity s) => d.Count(f => f.Severity == s);
+        int score = Math.Min(100, Count(Severity.High) * 25 + Count(Severity.Medium) * 10 + Count(Severity.Low) * 3);
+        var label = score >= 50 ? "Cheat probable" : score >= 20 ? "Suspect" : score > 0 ? "Indices faibles" : "Rien détecté";
+        return new Verdict(score, label, Count(Severity.High), Count(Severity.Medium), Count(Severity.Low));
+    }
+}
+
+public static class ReportBuilder
+{
+    static readonly JsonSerializerOptions Opts = new(JsonSerializerDefaults.Web) { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
+
+    static IEnumerable<Finding> Sorted(IEnumerable<Finding> f) => f.OrderByDescending(x => x.Severity).ThenBy(x => x.Time);
+
+    public static string Json(IReadOnlyList<Finding> all, ReportMeta meta) =>
+        JsonSerializer.Serialize(new { tool = Tool.Version, meta, verdict = Scoring.Score(all), findings = Sorted(all) }, Opts);
+
+    /// <summary>Plain text for the clipboard: the verdict and every finding above Info.</summary>
+    public static string Text(IReadOnlyList<Finding> all, ReportMeta meta)
+    {
+        var v = Scoring.Score(all);
+        var sb = new StringBuilder($"Rapport SS — {v.Label} ({v.Score}/100) — {meta.At:yyyy-MM-dd HH:mm}\n");
+        sb.AppendLine($"Élevées {v.High} · Moyennes {v.Medium} · Faibles {v.Low} · admin {(meta.Admin ? "oui" : "non")} · {meta.Instances} instance(s)");
+        if (!string.IsNullOrWhiteSpace(meta.Note)) sb.AppendLine($"Note : {meta.Note}");
+        foreach (var f in Sorted(all).Where(f => f.Severity > Severity.Info))
+            sb.AppendLine($"\n[{f.Severity}] {f.Title}\n  {f.Evidence}{(f.Time is { } t ? $"\n  {t:yyyy-MM-dd HH:mm}" : "")}");
+        return sb.ToString();
+    }
+
+    /// <summary>One self-contained HTML file (no script, no external resource). Everything shown is HTML-encoded.</summary>
+    public static string Html(IReadOnlyList<Finding> all, ReportMeta meta, bool includeInfo = true)
+    {
+        static string E(string? s) => WebUtility.HtmlEncode(s ?? "");
+        var v = Scoring.Score(all);
+        var sb = new StringBuilder();
+        sb.Append("<!doctype html><meta charset=utf-8><title>Rapport SS</title><style>")
+          .Append("body{font:14px/1.45 'Segoe UI',sans-serif;background:#12151a;color:#e6e8eb;margin:0;padding:28px 36px}")
+          .Append("h1{font:600 22px Bahnschrift,'Segoe UI',sans-serif;margin:0 0 4px}.m{color:#8b92a0}")
+          .Append("table{border-collapse:collapse;width:100%;margin-top:14px}td{padding:6px 10px;border-top:1px solid #272c34;vertical-align:top}")
+          .Append(".e{font:12px Consolas,monospace;color:#aab1bd;word-break:break-all}.High{color:#ff6b66}.Medium{color:#ffa23a}.Low{color:#c8b87a}.Info{color:#6c7380}")
+          .Append("details{margin-top:22px}summary{cursor:pointer;color:#8b92a0}</style>");
+        sb.Append($"<h1>{E(v.Label)} — {v.Score}/100</h1><div class=m>{meta.At:yyyy-MM-dd HH:mm} · Elysia SS {Tool.Version} · {(meta.Admin ? "administrateur" : "sans droits admin")} · {meta.Instances} instance(s) Minecraft · élevées {v.High}, moyennes {v.Medium}, faibles {v.Low}</div>");
+        if (!string.IsNullOrWhiteSpace(meta.Note)) sb.Append($"<p>Note : {E(meta.Note)}</p>");
+        void Table(IEnumerable<Finding> rows)
+        {
+            sb.Append("<table>");
+            foreach (var f in rows)
+                sb.Append($"<tr><td class={f.Severity}>{f.Severity}<td class=m>{f.Time:yyyy-MM-dd HH:mm}<td>{E(f.Module)}<td><b>{E(f.Title)}</b><div class=e>{E(f.Evidence)}</div>");
+            sb.Append("</table>");
+        }
+        Table(Sorted(all).Where(f => f.Severity > Severity.Info));
+        if (includeInfo) { sb.Append("<details><summary>Informations (inventaire des mods, connexions, contexte)</summary>"); Table(Sorted(all).Where(f => f.Severity == Severity.Info)); sb.Append("</details>"); }
+        return sb.ToString();
+    }
+}

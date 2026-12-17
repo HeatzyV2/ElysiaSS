@@ -1,0 +1,60 @@
+name: build-exe
+
+# Builds the single-file Windows exe from this exact source, runs the tests, publishes its SHA-256
+# and a signed build attestation (GitHub proves which commit and workflow produced the file).
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      # Optional repository secret. Never printed, never committed. See README.
+      WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Tests
+        run: dotnet test -c Release
+
+      - name: Bake the staff webhook into this build (only when the secret is set)
+        if: env.WEBHOOK != ''
+        run: Set-Content -NoNewline -Path webhook.txt -Value $env:WEBHOOK
+
+      - name: Publish the single exe
+        run: dotnet publish src/SsTool.App -c Release -o out
+
+      - name: SHA-256
+        run: |
+          $h = (Get-FileHash out/ElysiaSS.exe -Algorithm SHA256).Hash.ToLower()
+          "$h  ElysiaSS.exe" | Out-File -Encoding ascii out/ElysiaSS.exe.sha256
+          "SHA-256 of ElysiaSS.exe: ``$h``" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: out/ElysiaSS.exe
+
+      # A build with the webhook baked in stays a private artifact: a public release would hand the webhook to everyone.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ElysiaSS-${{ github.ref_name }}${{ env.WEBHOOK != '' && '-with-webhook' || '' }}
+          path: |
+            out/ElysiaSS.exe
+            out/ElysiaSS.exe.sha256
+
+      - name: Public release (only for builds without a webhook)
+        if: startsWith(github.ref, 'refs/tags/v') && env.WEBHOOK == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" out/ElysiaSS.exe out/ElysiaSS.exe.sha256 --title "Elysia SS ${{ github.ref_name }}" --notes "SHA-256 in ElysiaSS.exe.sha256. Verify with: gh attestation verify ElysiaSS.exe --repo ${{ github.repository }}"

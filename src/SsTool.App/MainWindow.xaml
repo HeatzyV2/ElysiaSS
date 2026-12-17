@@ -1,0 +1,251 @@
+<Window x:Class="SsTool.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Elysia SS" Width="1180" Height="760" MinWidth="980" MinHeight="620"
+        WindowStartupLocation="CenterScreen" Background="{StaticResource Bg0}" Foreground="{StaticResource Text}"
+        FontFamily="Segoe UI" FontSize="13">
+    <Window.Resources>
+        <Style x:Key="Grid" TargetType="DataGrid">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource Text}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="GridLinesVisibility" Value="None"/>
+            <Setter Property="HeadersVisibility" Value="Column"/>
+            <Setter Property="AutoGenerateColumns" Value="False"/>
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="CanUserAddRows" Value="False"/>
+            <Setter Property="SelectionMode" Value="Single"/>
+            <Setter Property="RowBackground" Value="Transparent"/>
+            <Setter Property="AlternatingRowBackground" Value="Transparent"/>
+            <Setter Property="RowHeaderWidth" Value="0"/>
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+            <Setter Property="EnableRowVirtualization" Value="True"/>
+            <Setter Property="ColumnHeaderStyle">
+                <Setter.Value>
+                    <Style TargetType="DataGridColumnHeader">
+                        <Setter Property="Background" Value="{StaticResource Bg0}"/>
+                        <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+                        <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+                        <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                        <Setter Property="Padding" Value="10,8"/>
+                        <Setter Property="FontSize" Value="11"/>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="CellStyle">
+                <Setter.Value>
+                    <Style TargetType="DataGridCell">
+                        <Setter Property="BorderThickness" Value="0"/>
+                        <Setter Property="Padding" Value="10,6"/>
+                        <Setter Property="Foreground" Value="{StaticResource Text}"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="DataGridCell">
+                                    <Border Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}"><ContentPresenter VerticalAlignment="Center"/></Border>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="RowStyle">
+                <Setter.Value>
+                    <Style TargetType="DataGridRow">
+                        <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                        <Setter Property="BorderBrush" Value="{StaticResource Bg1}"/>
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{StaticResource Bg1}"/></Trigger>
+                            <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="{StaticResource Bg3}"/></Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="208"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+
+        <!-- Sidebar -->
+        <Grid Background="{StaticResource Bg1}">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <StackPanel Margin="22,24,16,22">
+                <TextBlock Text="Elysia SS" FontFamily="{StaticResource Display}" FontSize="22" FontWeight="SemiBold"/>
+                <TextBlock Text="Contrôle anti-triche Minecraft" Foreground="{StaticResource Muted}" FontSize="11.5" Margin="0,2,0,0"/>
+                <Border Background="{StaticResource Accent}" CornerRadius="2" Padding="6,2" HorizontalAlignment="Left" Margin="0,12,0,0">
+                    <TextBlock Text="LECTURE SEULE" FontSize="10" FontWeight="Bold" Foreground="#101318"/>
+                </Border>
+            </StackPanel>
+            <StackPanel Grid.Row="1" Margin="0,8,0,0">
+                <RadioButton x:Name="NavResults" Style="{StaticResource Nav}" GroupName="nav" IsChecked="True" Content="Résultats" Checked="Nav_Checked"/>
+                <RadioButton x:Name="NavInstances" Style="{StaticResource Nav}" GroupName="nav" Content="Instances Minecraft" Checked="Nav_Checked"/>
+                <RadioButton x:Name="NavLive" Style="{StaticResource Nav}" GroupName="nav" Content="Surveillance live" Checked="Nav_Checked"/>
+                <RadioButton x:Name="NavHistory" Style="{StaticResource Nav}" GroupName="nav" Content="Historique" Checked="Nav_Checked"/>
+                <RadioButton x:Name="NavLog" Style="{StaticResource Nav}" GroupName="nav" Content="Journal du scan" Checked="Nav_Checked"/>
+                <RadioButton x:Name="NavSend" Style="{StaticResource Nav}" GroupName="nav" Content="Envoi au Discord" Checked="Nav_Checked"/>
+            </StackPanel>
+            <StackPanel Grid.Row="2" Margin="22,0,16,22">
+                <TextBlock x:Name="AdminText" TextWrapping="Wrap" FontSize="11.5" Foreground="{StaticResource Muted}"/>
+                <Button x:Name="AdminBtn" Content="Relancer en administrateur" Margin="0,8,0,0" Padding="10,6" FontSize="11.5" Click="Admin_Click"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- Content -->
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+
+            <Grid Margin="32,26,32,18">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <TextBlock x:Name="ScoreText" Text="–" FontFamily="{StaticResource Display}" FontSize="64" FontWeight="SemiBold" Margin="0,-10,22,0" VerticalAlignment="Top"/>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock x:Name="VerdictText" Text="Aucun scan lancé" FontFamily="{StaticResource Display}" FontSize="22"/>
+                    <TextBlock x:Name="SummaryText" Text="Le scan lit le PC sans rien modifier. Compte une à deux minutes." Foreground="{StaticResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="ElysiaText" Foreground="{StaticResource Text}" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
+                    <Button x:Name="CopyBtn" Content="Copier" IsEnabled="False" Margin="0,0,8,0" Click="Copy_Click"/>
+                    <Button x:Name="ExportBtn" Content="Exporter" IsEnabled="False" Margin="0,0,8,0" Click="Export_Click"/>
+                    <Button x:Name="ScanBtn" Style="{StaticResource Primary}" Content="Lancer le scan" Padding="20,8" Click="Scan_Click"/>
+                </StackPanel>
+            </Grid>
+            <StackPanel Grid.Row="1" Margin="32,0,32,0">
+                <ProgressBar x:Name="Busy" IsIndeterminate="True" Visibility="Hidden"/>
+                <TextBlock x:Name="StatusText" Foreground="{StaticResource Muted}" FontSize="11.5" Margin="0,6,0,8" Text=" "/>
+                <Rectangle Height="1" Fill="{StaticResource Line}"/>
+            </StackPanel>
+
+            <Grid Grid.Row="2">
+                <!-- Résultats -->
+                <Grid x:Name="PanelResults" Margin="32,14,32,24">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <Grid Margin="0,0,0,10">
+                        <StackPanel Orientation="Horizontal">
+                            <ToggleButton x:Name="ChipHigh" Style="{StaticResource Chip}" Content="Élevée" IsChecked="True" Click="Filter_Changed"/>
+                            <ToggleButton x:Name="ChipMed" Style="{StaticResource Chip}" Content="Moyenne" IsChecked="True" Click="Filter_Changed"/>
+                            <ToggleButton x:Name="ChipLow" Style="{StaticResource Chip}" Content="Faible" IsChecked="True" Click="Filter_Changed"/>
+                            <ToggleButton x:Name="ChipInfo" Style="{StaticResource Chip}" Content="Info" Click="Filter_Changed"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <TextBlock Text="Rechercher" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,10,0" FontSize="11.5"/>
+                            <TextBox x:Name="SearchBox" Width="240" TextChanged="Filter_Changed"/>
+                        </StackPanel>
+                    </Grid>
+                    <DataGrid x:Name="ResultsGrid" Grid.Row="1" Style="{StaticResource Grid}" SelectionChanged="Results_SelectionChanged">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="HEURE" Binding="{Binding Time}" Width="130"/>
+                            <DataGridTemplateColumn Header="NIVEAU" Width="84">
+                                <DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Sev}" Foreground="{Binding SevBrush}" FontWeight="SemiBold"/></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="MODULE" Binding="{Binding Module}" Width="190"/>
+                            <DataGridTextColumn Header="CONSTAT" Binding="{Binding Title}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <Grid Grid.Row="2" Margin="0,10,0,0">
+                        <TextBox x:Name="DetailBox" IsReadOnly="True" TextWrapping="Wrap" Height="86" FontFamily="{StaticResource Mono}" FontSize="12" VerticalScrollBarVisibility="Auto" Text="Sélectionne une ligne pour voir la preuve brute (chemin, hash, date)."/>
+                        <Button Content="Copier la preuve" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,18,0" Padding="8,3" FontSize="11" Click="CopyEvidence_Click"/>
+                    </Grid>
+                </Grid>
+
+                <!-- Instances -->
+                <Grid x:Name="PanelInstances" Margin="32,14,32,24" Visibility="Collapsed">
+                    <DataGrid x:Name="InstancesGrid" Style="{StaticResource Grid}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="LAUNCHER" Binding="{Binding Launcher}" Width="230"/>
+                            <DataGridTextColumn Header="DOSSIER" Binding="{Binding Path}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+
+                <!-- Live -->
+                <Grid x:Name="PanelLive" Margin="32,14,32,24" Visibility="Collapsed">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <StackPanel Margin="0,0,0,12">
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="LiveBtn" Style="{StaticResource Primary}" Content="Démarrer la surveillance" Click="Live_Click"/>
+                            <TextBlock x:Name="LiveStatus" VerticalAlignment="Center" Margin="16,0,0,0" Foreground="{StaticResource Muted}" Text="Arrêtée."/>
+                        </StackPanel>
+                        <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,10,0,0"
+                                   Text="Pendant le partage d'écran : nouveaux processus, DLL chargées dans Java, mémoire du jeu toutes les 30 s, et fichiers .jar/.exe créés, supprimés ou renommés dans les mods, Downloads et Bureau (seulement les .jar dans Temp). Seul ce qui change après le démarrage est signalé. Lance d'abord un scan."/>
+                    </StackPanel>
+                    <DataGrid x:Name="LiveGrid" Grid.Row="1" Style="{StaticResource Grid}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="HEURE" Binding="{Binding Time}" Width="130"/>
+                            <DataGridTemplateColumn Header="NIVEAU" Width="84">
+                                <DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Sev}" Foreground="{Binding SevBrush}" FontWeight="SemiBold"/></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="CONSTAT" Binding="{Binding Title}" Width="300"/>
+                            <DataGridTextColumn Header="PREUVE" Binding="{Binding Evidence}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+
+                <!-- Historique -->
+                <Grid x:Name="PanelHistory" Margin="32,14,32,24" Visibility="Collapsed">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <TextBlock Foreground="{StaticResource Muted}" Margin="0,0,0,10" Text="Tout ce qui a été détecté depuis l'ouverture de l'outil (scans et surveillance), le plus récent en haut. Vidé à la fermeture, rien n'est enregistré sur le disque."/>
+                    <DataGrid x:Name="HistoryGrid" Grid.Row="1" Style="{StaticResource Grid}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="DÉTECTÉ À" Binding="{Binding SeenText}" Width="100"/>
+                            <DataGridTemplateColumn Header="NIVEAU" Width="84">
+                                <DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Sev}" Foreground="{Binding SevBrush}" FontWeight="SemiBold"/></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="MODULE" Binding="{Binding Module}" Width="170"/>
+                            <DataGridTextColumn Header="CONSTAT" Binding="{Binding Title}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+
+                <!-- Journal -->
+                <Grid x:Name="PanelLog" Margin="32,14,32,24" Visibility="Collapsed">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <StackPanel Margin="0,0,0,10">
+                        <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap" Text="Ce qu'a fait chaque module, sa durée et ses erreurs. Rien n'est écrit sur le disque : copie ce texte pour le staff si un module a échoué."/>
+                        <Button Content="Copier le journal" HorizontalAlignment="Left" Margin="0,8,0,0" Padding="10,5" Click="CopyLog_Click"/>
+                    </StackPanel>
+                    <TextBox x:Name="LogBox" Grid.Row="1" IsReadOnly="True" TextWrapping="Wrap" FontFamily="{StaticResource Mono}" FontSize="11.5" VerticalScrollBarVisibility="Auto" AcceptsReturn="True"/>
+                </Grid>
+
+                <!-- Envoi -->
+                <ScrollViewer x:Name="PanelSend" Margin="32,14,32,24" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="720" HorizontalAlignment="Left">
+                        <TextBlock Text="Envoyer le rapport au staff" FontFamily="{StaticResource Display}" FontSize="20"/>
+                        <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,16"
+                                   Text="Rien n'est envoyé tant que tu n'as pas cliqué sur le bouton ci-dessous. Le message contient le résumé affiché plus bas, plus le rapport complet en fichier HTML (chemins de fichiers inclus). L'envoi ne part que vers discord.com."/>
+                        <StackPanel x:Name="WebhookPanel">
+                            <TextBlock Text="Webhook Discord" Foreground="{StaticResource Muted}" FontSize="11.5"/>
+                            <PasswordBox x:Name="WebhookBox" Margin="0,4,0,12"/>
+                        </StackPanel>
+                        <TextBlock x:Name="WebhookFixed" Visibility="Collapsed" Margin="0,0,0,14" Foreground="{StaticResource Text}" TextWrapping="Wrap"
+                                   Text="Destination : le salon Discord du staff Elysia. L'adresse est intégrée à l'outil et n'est pas affichée."/>
+                        <TextBlock Text="Note (pseudo du joueur, staff, ticket)" Foreground="{StaticResource Muted}" FontSize="11.5"/>
+                        <TextBox x:Name="NoteBox" Margin="0,4,0,16" MaxLength="80" TextChanged="Note_Changed"/>
+                        <TextBlock Text="Aperçu de ce qui sera envoyé" Foreground="{StaticResource Muted}" FontSize="11.5"/>
+                        <TextBox x:Name="PreviewBox" IsReadOnly="True" TextWrapping="Wrap" Height="210" Margin="0,4,0,16" FontFamily="{StaticResource Mono}" FontSize="11.5" VerticalScrollBarVisibility="Auto"/>
+                        <CheckBox x:Name="SendConsent" Content="Le joueur est d'accord pour envoyer ce rapport au staff." Margin="0,0,0,12" Click="SendConsent_Click"/>
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="SendBtn" Style="{StaticResource Primary}" Content="Envoyer au Discord" IsEnabled="False" Click="Send_Click"/>
+                            <TextBlock x:Name="SendStatus" VerticalAlignment="Center" Margin="16,0,0,0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+
+        <!-- Consentement -->
+        <Grid x:Name="Consent" Grid.ColumnSpan="2" Background="#101318" Panel.ZIndex="10">
+            <Border Background="{StaticResource Bg1}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="10" Padding="36,32" Width="600" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <StackPanel>
+                    <TextBlock Text="Avant de lancer le scan" FontFamily="{StaticResource Display}" FontSize="26"/>
+                    <TextBlock TextWrapping="Wrap" Margin="0,12,0,0" Foreground="{StaticResource Muted}"
+                               Text="Cet outil cherche des logiciels de triche sur Minecraft pour le serveur elysiasmp. Pendant le scan, il lit :"/>
+                    <TextBlock TextWrapping="Wrap" Margin="0,10,0,0" LineHeight="22"
+                               Text="•  les dossiers Minecraft et les launchers installés : mods, logs de connexion&#10;•  Downloads, Bureau, corbeille, fichiers récents et les .jar du dossier Temp&#10;•  l'historique d'exécution de Windows : Prefetch, registre, journal USN&#10;•  les processus en cours, les DLL de Java et la mémoire du jeu"/>
+                    <TextBlock TextWrapping="Wrap" Margin="0,16,0,0"
+                               Text="Windows va te demander les droits administrateur : ils servent uniquement à lire Prefetch, le journal USN et la mémoire de Java, pas à modifier quoi que ce soit. Il ne modifie, ne supprime et n'installe rien. Rien ne quitte ce PC tant que tu n'as pas cliqué sur « Envoyer au Discord ». Le code source est public : tu peux le lire avant de continuer."/>
+                    <CheckBox x:Name="ConsentCheck" Margin="0,22,0,0" Content="J'ai lu ce qui précède et j'accepte le scan." Click="ConsentCheck_Click"/>
+                    <Button x:Name="ConsentBtn" Style="{StaticResource Primary}" Content="Continuer" IsEnabled="False" HorizontalAlignment="Left" Margin="0,18,0,0" Padding="22,9" Click="Consent_Click"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

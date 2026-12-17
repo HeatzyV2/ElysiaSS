@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SsTool.App/SsTool.App.csproj" />
+    <Project Path="src/SsTool.Cli/SsTool.Cli.csproj" />
+    <Project Path="src/SsTool.Core/SsTool.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SsTool.Tests/SsTool.Tests.csproj" />
+  </Folder>
+</Solution>
