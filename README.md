@@ -14,7 +14,7 @@ Chaque version est compilée par GitHub Actions depuis ce code (`.github/workflo
 
 ```powershell
 Get-FileHash .\ElysiaSS.exe -Algorithm SHA256        # à comparer à ElysiaSS.exe.sha256
-gh attestation verify .\ElysiaSS.exe --repo <owner>/<repo>
+gh attestation verify .\ElysiaSS.exe --repo HeatzyV2/ElysiaSS
 ```
 
 ## Compiler
