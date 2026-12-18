@@ -1,4 +1,4 @@
-# Elysia SS
+﻿# Elysia SS
 
 Outil de screenshare anti-triche pour Minecraft (serveur elysiasmp). **Lecture seule** : il ne modifie, ne supprime et n'installe rien.
 Rien ne quitte le PC tant que le joueur n'a pas coché la case de consentement et cliqué sur « Envoyer au Discord ».
@@ -23,9 +23,12 @@ dotnet test
 dotnet publish src/SsTool.App -c Release -o out      # out/ElysiaSS.exe, un seul fichier
 ```
 
+## Vérification Modrinth
+Le scan envoie à `api.modrinth.com` uniquement le SHA-1 de chaque jar du dossier `mods` (ni nom, ni chemin, ni info sur le joueur ou le PC). Un jar inconnu de Modrinth ressort en constat faible : à faire inspecter, ce n'est pas une preuve.
+
 ## Webhook Discord (staff)
 Le webhook n'est **jamais** dans le dépôt. Trois façons de le fournir :
-1. Secret GitHub `DISCORD_WEBHOOK` : la CI l'intègre au build (`webhook.txt` est ignoré par git). Le build correspondant reste un *artifact* privé, pas une release publique.
+1. Secret GitHub `DISCORD_WEBHOOK` : la CI l'intègre au build (`webhook.txt` est ignoré par git). Avec un webhook intégré, le rapport est **envoyé automatiquement à la fin du scan** et l'URL n'est jamais affichée. Le build correspondant reste un *artifact* privé, pas une release publique.
 2. Fichier `webhook.txt` à la racine avant `dotnet publish` (build local).
 3. Fichier `webhook.txt` à côté de l'exe, ou collé dans l'onglet « Envoi au Discord ».
 

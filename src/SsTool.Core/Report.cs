@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -14,16 +14,16 @@ public sealed record Verdict(int Score, string Label, int High, int Medium, int 
 public static class Scoring
 {
     /// <summary>
-    /// Points per distinct (module, title): High 25, Medium 10, Low 3, capped at 100. The same finding in several instances counts once.
-    /// An aid for the staff, never a verdict by itself: the evidence behind it is what decides.
+    /// No score and no "cheat" verdict: only counts of what deserves a human look. Score = distinct High + Medium findings.
+    /// The same finding in several instances (or the same correlation on several days) counts once. The staff decides on the evidence.
     /// </summary>
     public static Verdict Score(IEnumerable<Finding> all)
     {
-        var d = all.Where(f => f.Severity > Severity.Info).GroupBy(f => (f.Module, f.Title)).Select(g => g.First()).ToList();
+        var d = all.Where(f => f.Severity > Severity.Info).GroupBy(f => (f.Module, System.Text.RegularExpressions.Regex.Replace(f.Title, @" \d+ min from an elysiasmp connection$", ""))).Select(g => g.First()).ToList();
         int Count(Severity s) => d.Count(f => f.Severity == s);
-        int score = Math.Min(100, Count(Severity.High) * 25 + Count(Severity.Medium) * 10 + Count(Severity.Low) * 3);
-        var label = score >= 50 ? "Cheat probable" : score >= 20 ? "Suspect" : score > 0 ? "Indices faibles" : "Rien détecté";
-        return new Verdict(score, label, Count(Severity.High), Count(Severity.Medium), Count(Severity.Low));
+        int hi = Count(Severity.High), me = Count(Severity.Medium), lo = Count(Severity.Low);
+        var label = hi > 0 ? $"{hi} preuve(s) forte(s) à examiner" : me > 0 ? $"{me} indice(s) à examiner" : "Rien de notable (vérifie quand même la liste des mods)";
+        return new Verdict(hi + me, label, hi, me, lo);
     }
 }
 
@@ -40,7 +40,7 @@ public static class ReportBuilder
     public static string Text(IReadOnlyList<Finding> all, ReportMeta meta)
     {
         var v = Scoring.Score(all);
-        var sb = new StringBuilder($"Rapport SS — {v.Label} ({v.Score}/100) — {meta.At:yyyy-MM-dd HH:mm}\n");
+        var sb = new StringBuilder($"Rapport SS — {v.Label} — {meta.At:yyyy-MM-dd HH:mm}\n");
         sb.AppendLine($"Élevées {v.High} · Moyennes {v.Medium} · Faibles {v.Low} · admin {(meta.Admin ? "oui" : "non")} · {meta.Instances} instance(s)");
         if (!string.IsNullOrWhiteSpace(meta.Note)) sb.AppendLine($"Note : {meta.Note}");
         foreach (var f in Sorted(all).Where(f => f.Severity > Severity.Info))
@@ -60,7 +60,7 @@ public static class ReportBuilder
           .Append("table{border-collapse:collapse;width:100%;margin-top:14px}td{padding:6px 10px;border-top:1px solid #272c34;vertical-align:top}")
           .Append(".e{font:12px Consolas,monospace;color:#aab1bd;word-break:break-all}.High{color:#ff6b66}.Medium{color:#ffa23a}.Low{color:#c8b87a}.Info{color:#6c7380}")
           .Append("details{margin-top:22px}summary{cursor:pointer;color:#8b92a0}</style>");
-        sb.Append($"<h1>{E(v.Label)} — {v.Score}/100</h1><div class=m>{meta.At:yyyy-MM-dd HH:mm} · Elysia SS {Tool.Version} · {(meta.Admin ? "administrateur" : "sans droits admin")} · {meta.Instances} instance(s) Minecraft · élevées {v.High}, moyennes {v.Medium}, faibles {v.Low}</div>");
+        sb.Append($"<h1>{E(v.Label)}</h1><div class=m>{meta.At:yyyy-MM-dd HH:mm} · Elysia SS {Tool.Version} · {(meta.Admin ? "administrateur" : "sans droits admin")} · {meta.Instances} instance(s) Minecraft · élevées {v.High}, moyennes {v.Medium}, faibles {v.Low}</div>");
         if (!string.IsNullOrWhiteSpace(meta.Note)) sb.Append($"<p>Note : {E(meta.Note)}</p>");
         void Table(IEnumerable<Finding> rows)
         {

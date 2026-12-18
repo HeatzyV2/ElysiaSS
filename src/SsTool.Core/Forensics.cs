@@ -1,4 +1,4 @@
-using System.Security.Principal;
+﻿using System.Security.Principal;
 using System.Text;
 using Microsoft.Win32;
 
@@ -88,7 +88,11 @@ public sealed class RegistryExecutionModule(Signatures sigs) : IScanModule
                 var path = Forensics.Rot13(v);
                 if (count!.GetValue(v) is not byte[] d || d.Length < 68) continue;
                 if (Forensics.Hit(sigs, "UserAssist", path, Forensics.FileTime(BitConverter.ToInt64(d, 60))) is { } h)
-                    yield return h with { Evidence = $"{path} — run {BitConverter.ToUInt32(d, 4)} time(s)" };
+                {
+                    var runs = BitConverter.ToUInt32(d, 4);
+                    // never run = only seen/pinned, not proof of use
+                    yield return h with { Evidence = $"{path} — run {runs} time(s)", Severity = runs == 0 ? Severity.Info : h.Severity };
+                }
             }
         }
     }

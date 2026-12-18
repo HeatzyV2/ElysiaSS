@@ -1,4 +1,4 @@
-namespace SsTool.Core;
+﻿namespace SsTool.Core;
 
 public sealed record ScanResult(IReadOnlyList<GameDir> GameDirs, List<Finding> Findings, DateTimeOffset At, bool Admin, IReadOnlyList<string> Log);
 
@@ -52,6 +52,7 @@ public static class Scanner
             new ServerLogsModule(), new ModsInventoryModule(() => all), new SignaturesModule(sigs, ExtraDirs().Concat(TempDirs())), new ProcessesModule(sigs),
             new MinecraftProcessModule(sigs), new PrefetchModule(sigs), new RegistryExecutionModule(sigs), new RecentFilesModule(sigs),
             new RecycleBinModule(sigs), new UsnModule(sigs), new UsbModule(sigs),
+            new GameLogsModule(), new StreamProofModule(), new MacrosModule(), new ModrinthModule(),
         };
         var ctx = new ScanContext(dirs);
         foreach (var m in modules)

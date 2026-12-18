@@ -1,4 +1,4 @@
-using System.Net.Http.Headers;
+﻿using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -40,9 +40,9 @@ public static partial class DiscordWebhook
         var conns = all.Where(f => f.Kind == "connection" && f.Time is not null).OrderBy(f => f.Time).ToList();
         var embed = new
         {
-            title = $"Rapport SS : {v.Label} ({v.Score}/100)",
+            title = $"Rapport SS : {v.Label}",
             description = Summary(all),
-            color = v.Score >= 50 ? 0xFF5C57 : v.Score >= 20 ? 0xFFA23A : v.Score > 0 ? 0xC8B87A : 0x5BD18B,
+            color = v.High > 0 ? 0xFF5C57 : v.Medium > 0 ? 0xFFA23A : v.Low > 0 ? 0xC8B87A : 0x5BD18B,
             timestamp = meta.At.UtcDateTime.ToString("o"),
             footer = new { text = $"Elysia SS {Tool.Version} · lecture seule" + (string.IsNullOrWhiteSpace(meta.Note) ? "" : $" · {Cut(meta.Note, 80)}") },
             fields = new[]

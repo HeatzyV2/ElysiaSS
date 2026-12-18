@@ -1,4 +1,4 @@
-using System.IO.Compression;
+﻿using System.IO.Compression;
 using System.Runtime.InteropServices;
 using SsTool.Core;
 
@@ -172,7 +172,7 @@ public class ModsInventoryTests : IDisposable
     }
 
     [Fact]
-    public void Lists_every_mod_only_on_instances_that_joined_the_server()
+    public void Lists_every_mod_of_every_instance_even_a_renamed_one()
     {
         var joined = Path.Combine(root, "joined"); var other = Path.Combine(root, "other");
         Directory.CreateDirectory(joined);
@@ -180,17 +180,19 @@ public class ModsInventoryTests : IDisposable
         Jar(Path.Combine(joined, "mods", "a.jar"), ("fabric.mod.json", """{"id":"sodium","name":"Sodium","version":"1.0"}"""));
         Jar(Path.Combine(joined, "mods", "unknown-cheat.jar"), ("x/Y.class", ""));          // no metadata, unknown name
         File.WriteAllText(Path.Combine(joined, "mods", "hidden.jar.disabled"), "not a zip");
-        Jar(Path.Combine(other, "mods", "b.jar"), ("fabric.mod.json", """{"id":"lithium"}"""));   // never joined: must not appear
+        Jar(Path.Combine(other, "mods", "b.jar"), ("fabric.mod.json", """{"id":"lithium"}"""));   // never joined: still listed
+        Jar(Path.Combine(other, "mods", "notes.txt"), ("fabric.mod.json", """{"id":"sneaky"}"""));  // jar renamed to .txt
         var ctx = new ScanContext([new GameDir(joined, "t"), new GameDir(other, "t")]);
         var logs = new ServerLogsModule().Run(ctx).ToList();
 
         var f = new ModsInventoryModule(() => logs).Run(ctx).ToList();
 
-        Assert.Contains(f, x => x.Title.Contains("3 mod(s)"));
+        Assert.Contains(f, x => x.Title.Contains("3 mod(s)") && x.Title.Contains("[joined elysiasmp]"));
         Assert.Contains(f, x => x.Title.StartsWith("Mod: Sodium 1.0 [sodium] (Fabric)"));
         Assert.Contains(f, x => x.Title.Contains("without metadata: unknown-cheat.jar"));
         Assert.Contains(f, x => x.Title.Contains("[DISABLED]"));
-        Assert.DoesNotContain(f, x => x.Evidence.Contains("lithium") || x.Evidence.Contains(other));
+        Assert.Contains(f, x => x.Title.Contains("[lithium]"));
+        Assert.Contains(f, x => x.Title.Contains("[sneaky]") && x.Title.Contains("DISGUISED") && x.Severity == Severity.Medium);
     }
 }
 
@@ -261,14 +263,16 @@ public class Phase4Tests
     static Finding F(Severity s, string title, string ev = "e", string? kind = null, DateTimeOffset? t = null) => new("m", s, title, ev, t, kind);
 
     [Fact]
-    public void Score_counts_each_distinct_finding_once_and_caps_at_100()
+    public void Verdict_is_counts_not_a_score_and_repeats_count_once()
     {
-        Assert.Equal("Rien détecté", Scoring.Score([F(Severity.Info, "x")]).Label);
+        Assert.Contains("Rien de notable", Scoring.Score([F(Severity.Info, "x")]).Label);
+        Assert.Equal(0, Scoring.Score(Enumerable.Range(0, 200).Select(i => F(Severity.Low, $"hint{i}"))).Score);
+        var days = Enumerable.Range(0, 8).Select(i => F(Severity.High, $"Cheat client x {i * 3} min from an elysiasmp connection")).ToList();
+        Assert.Equal(1, Scoring.Score(days).Score);
         var dup = Scoring.Score([F(Severity.Medium, "Freecam"), F(Severity.Medium, "Freecam", "other instance")]);
-        Assert.Equal(10, dup.Score);
+        Assert.Equal((1, "1 indice(s) à examiner"), (dup.Score, dup.Label));
         var v = Scoring.Score([F(Severity.High, "a"), F(Severity.High, "b"), F(Severity.Medium, "c")]);
-        Assert.Equal((60, "Cheat probable"), (v.Score, v.Label));
-        Assert.Equal(100, Scoring.Score(Enumerable.Range(0, 9).Select(i => F(Severity.High, $"h{i}"))).Score);
+        Assert.Equal((3, "2 preuve(s) forte(s) à examiner"), (v.Score, v.Label));
     }
 
     [Fact]
@@ -300,7 +304,7 @@ public class Phase4Tests
         Assert.Empty(d.RootElement.GetProperty("allowed_mentions").GetProperty("parse").EnumerateArray());
         var emb = d.RootElement.GetProperty("embeds")[0];
         Assert.True(emb.GetProperty("description").GetString()!.Length <= 4000);
-        Assert.Contains("100/100", emb.GetProperty("title").GetString());
+        Assert.Contains("preuve(s) forte(s)", emb.GetProperty("title").GetString());
         Assert.Contains("1, dernière", emb.GetProperty("fields")[1].GetProperty("value").GetString());
     }
 

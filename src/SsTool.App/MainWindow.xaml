@@ -1,4 +1,4 @@
-<Window x:Class="SsTool.App.MainWindow"
+﻿<Window x:Class="SsTool.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Elysia SS" Width="1180" Height="760" MinWidth="980" MinHeight="620"
@@ -123,7 +123,7 @@
                             <ToggleButton x:Name="ChipHigh" Style="{StaticResource Chip}" Content="Élevée" IsChecked="True" Click="Filter_Changed"/>
                             <ToggleButton x:Name="ChipMed" Style="{StaticResource Chip}" Content="Moyenne" IsChecked="True" Click="Filter_Changed"/>
                             <ToggleButton x:Name="ChipLow" Style="{StaticResource Chip}" Content="Faible" IsChecked="True" Click="Filter_Changed"/>
-                            <ToggleButton x:Name="ChipInfo" Style="{StaticResource Chip}" Content="Info" Click="Filter_Changed"/>
+                            <ToggleButton x:Name="ChipInfo" Style="{StaticResource Chip}" Content="Info" IsChecked="True" Click="Filter_Changed"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                             <TextBlock Text="Rechercher" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,10,0" FontSize="11.5"/>
@@ -241,7 +241,7 @@
                     <TextBlock TextWrapping="Wrap" Margin="0,10,0,0" LineHeight="22"
                                Text="•  les dossiers Minecraft et les launchers installés : mods, logs de connexion&#10;•  Downloads, Bureau, corbeille, fichiers récents et les .jar du dossier Temp&#10;•  l'historique d'exécution de Windows : Prefetch, registre, journal USN&#10;•  les processus en cours, les DLL de Java et la mémoire du jeu"/>
                     <TextBlock TextWrapping="Wrap" Margin="0,16,0,0"
-                               Text="Windows va te demander les droits administrateur : ils servent uniquement à lire Prefetch, le journal USN et la mémoire de Java, pas à modifier quoi que ce soit. Il ne modifie, ne supprime et n'installe rien. Rien ne quitte ce PC tant que tu n'as pas cliqué sur « Envoyer au Discord ». Le code source est public : tu peux le lire avant de continuer."/>
+                               Text="Windows va te demander les droits administrateur : ils servent uniquement à lire Prefetch, le journal USN et la mémoire de Java, pas à modifier quoi que ce soit. Il ne modifie, ne supprime et n'installe rien. Pendant le scan, seule l'empreinte SHA-1 de chaque mod (aucun nom, chemin ni donnée personnelle) est envoyée à api.modrinth.com pour reconnaître les mods légitimes. Si cette version contient l'adresse du salon du staff (non affichée), le rapport complet leur est envoyé automatiquement à la fin du scan ; sinon rien ne quitte ce PC tant que tu n'as pas cliqué sur « Envoyer au Discord ». Le code source est public : tu peux le lire avant de continuer."/>
                     <CheckBox x:Name="ConsentCheck" Margin="0,22,0,0" Content="J'ai lu ce qui précède et j'accepte le scan." Click="ConsentCheck_Click"/>
                     <Button x:Name="ConsentBtn" Style="{StaticResource Primary}" Content="Continuer" IsEnabled="False" HorizontalAlignment="Left" Margin="0,18,0,0" Padding="22,9" Click="Consent_Click"/>
                 </StackPanel>

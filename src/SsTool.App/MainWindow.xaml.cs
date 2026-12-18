@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -32,6 +32,7 @@ public partial class MainWindow : Window
     ScanResult? result;
     LiveMonitor? monitor;
     readonly string? screenshotPath;
+    readonly bool autoSend;
 
     public MainWindow()
     {
@@ -53,6 +54,7 @@ public partial class MainWindow : Window
         {
             WebhookBox.Password = url!;
             WebhookPanel.Visibility = Visibility.Collapsed; WebhookFixed.Visibility = Visibility.Visible; // the player never sees the URL
+            autoSend = true; // a baked-in staff webhook means the report goes out by itself at the end of the scan (the consent screen says so)
         }
 
         var args = Environment.GetCommandLineArgs();
@@ -117,6 +119,7 @@ public partial class MainWindow : Window
             ShowVerdict();
             StatusText.Text = $"Scan terminé à {result.At:HH:mm:ss} : {result.GameDirs.Count} instance(s), {result.Findings.Count} constat(s).";
             CopyBtn.IsEnabled = ExportBtn.IsEnabled = true;
+            if (autoSend && screenshotPath is null) await AutoSend();
         }
         catch (Exception ex)
         {
@@ -130,10 +133,10 @@ public partial class MainWindow : Window
     void ShowVerdict()
     {
         var v = Scoring.Score(result!.Findings);
-        ScoreText.Text = v.Score.ToString();
-        ScoreText.Foreground = (Brush)FindResource(v.Score >= 50 ? "High" : v.Score >= 20 ? "Medium" : v.Score > 0 ? "Low" : "Accent");
+        ScoreText.Text = v.Score.ToString(); // number of strong + medium findings, not a score
+        ScoreText.Foreground = (Brush)FindResource(v.High > 0 ? "High" : v.Medium > 0 ? "Medium" : v.Low > 0 ? "Low" : "Accent");
         VerdictText.Text = v.Label;
-        SummaryText.Text = $"{v.High} élevée(s), {v.Medium} moyenne(s), {v.Low} faible(s). Le score aide à trier, la décision se prend sur les preuves.";
+        SummaryText.Text = $"{v.High} élevée(s), {v.Medium} moyenne(s), {v.Low} faible(s). Il n'y a pas de verdict automatique : regarde la liste complète des mods et les preuves.";
         var conns = result.Findings.Where(f => f.Kind == "connection" && f.Time is not null).OrderBy(f => f.Time).ToList();
         ElysiaText.Text = conns.Count == 0
             ? "Aucune connexion à elysiasmp trouvée dans les logs de ce PC."
@@ -191,13 +194,20 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e) { monitor?.Dispose(); base.OnClosed(e); }
 
     // --- Discord ---
+    async Task AutoSend()
+    {
+        StatusText.Text = "Envoi automatique du rapport au staff…";
+        var err = await DiscordWebhook.SendAsync(WebhookBox.Password, result!.Findings, Meta());
+        StatusText.Text = err is null ? "Scan terminé : rapport envoyé automatiquement au staff." : $"Scan terminé, mais l'envoi au staff a échoué : {err}";
+    }
+
     void Note_Changed(object s, TextChangedEventArgs e) { if (IsLoaded && NavSend.IsChecked == true) RefreshPreview(); }
 
     void RefreshPreview()
     {
         PreviewBox.Text = result is null
             ? "Lance d'abord un scan."
-            : $"Rapport SS : {Scoring.Score(result.Findings).Label} ({Scoring.Score(result.Findings).Score}/100)\n{(string.IsNullOrWhiteSpace(NoteBox.Text) ? "" : "Note : " + NoteBox.Text.Trim() + "\n")}\n{DiscordWebhook.Summary(result.Findings)}\n+ fichier joint : rapport-ss-{result.At:yyyyMMdd-HHmm}.html (rapport complet)";
+            : $"Rapport SS : {Scoring.Score(result.Findings).Label}\n{(string.IsNullOrWhiteSpace(NoteBox.Text) ? "" : "Note : " + NoteBox.Text.Trim() + "\n")}\n{DiscordWebhook.Summary(result.Findings)}\n+ fichier joint : rapport-ss-{result.At:yyyyMMdd-HHmm}.html (rapport complet)";
         UpdateSendEnabled();
     }
 
