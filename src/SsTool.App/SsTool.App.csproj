@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -12,7 +12,7 @@
     <NoWarn>CA1416</NoWarn>
     <Product>Elysia SS</Product>
     <Description>Contrôle anti-triche Minecraft en lecture seule. Code source public.</Description>
-    <Version>0.4.0</Version>
+    <Version>0.5.0</Version>
     <!-- One self-contained exe: nothing to install on the player's PC. -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>

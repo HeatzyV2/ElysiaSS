@@ -153,9 +153,12 @@ public sealed class GameLogsModule : IScanModule
                 if (loaded.Count == 0) continue;
                 var present = new HashSet<string>();
                 try { foreach (var j in Directory.EnumerateFiles(Path.Combine(g.Path, "mods"), "*.jar", SearchOption.AllDirectories)) present.UnionWith(ModIds(j)); } catch { }
-                var missing = loaded.Where(id => !Builtin.IsMatch(id) && !present.Contains(id)).ToList();
+                var missing = loaded.Where(id => !Builtin.IsMatch(id) && !Regex.IsMatch(id, @"^fabric-[a-z0-9-]+-v\d+$") && !present.Contains(id)).ToList();
+                // A mod developer's Gradle run loads its mods from the Gradle cache: nothing was deleted. An emptied mods folder elsewhere stays Medium.
+                bool dev = false;
+                for (var d = Directory.GetParent(g.Path); d is not null && !dev; d = d.Parent) dev = File.Exists(Path.Combine(d.FullName, "build.gradle")) || File.Exists(Path.Combine(d.FullName, "build.gradle.kts"));
                 if (missing.Count > 0)
-                    yield return new Finding(Name, Severity.High, $"Mods loaded by the game but deleted since: {string.Join(", ", missing.Take(10))}", $"{f}: these mods are in the launch log but their jar is no longer in the mods folder ({g.Launcher}).", t, "trace");
+                    yield return new Finding(Name, dev ? Severity.Low : Severity.Medium, $"{(dev ? "Development run, mods loaded from outside the mods folder" : "Mods loaded by the game but deleted since")}: {string.Join(", ", missing.Take(10))}", $"{f}: these mods are in the launch log but their jar is not in the mods folder ({g.Launcher}).", t, "trace");
             }
         }
     }
@@ -233,17 +236,19 @@ public sealed class MacrosModule : IScanModule
 public sealed class ModrinthModule : IScanModule
 {
     public string Name => "Modrinth check";
+    /// <summary>Jars Modrinth recognised in the last run (used to avoid false alarms on published mods).</summary>
+    public IReadOnlySet<string> KnownPaths { get; private set; } = new HashSet<string>();
     static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(20) };
 
     public IEnumerable<Finding> Run(ScanContext ctx)
     {
-        var byHash = new Dictionary<string, string>();
+        var byHash = new Dictionary<string, string>(); var paths = new List<(string Hash, string Path)>();
         foreach (var g in ctx.GameDirs)
         {
             IEnumerable<string> jars;
             try { jars = Directory.EnumerateFiles(Path.Combine(g.Path, "mods"), "*.jar", SearchOption.AllDirectories).Where(j => !j.Contains("\\dependencies\\", StringComparison.OrdinalIgnoreCase)).ToList(); } catch { continue; } // launcher-bundled libraries (Lunar) are not on Modrinth
             foreach (var j in jars)
-                try { byHash[Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(File.ReadAllBytes(j))).ToLowerInvariant()] = j; } catch { }
+                try { var h = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(File.ReadAllBytes(j))).ToLowerInvariant(); byHash[h] = j; paths.Add((h, j)); } catch { }
         }
         if (byHash.Count == 0) yield break;
 
@@ -263,6 +268,7 @@ public sealed class ModrinthModule : IScanModule
             }
             catch (Exception e) { error = e.Message; break; }
         }
+        KnownPaths = paths.Where(p => known.Contains(p.Hash)).Select(p => p.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (error is not null) { yield return new Finding(Name, Severity.Info, "Modrinth check skipped", $"{error} (offline?)"); yield break; }
 
         foreach (var (h, path) in byHash.Where(kv => !known.Contains(kv.Key)))

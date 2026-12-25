@@ -181,6 +181,7 @@ public class ModsInventoryTests : IDisposable
         Jar(Path.Combine(joined, "mods", "unknown-cheat.jar"), ("x/Y.class", ""));          // no metadata, unknown name
         File.WriteAllText(Path.Combine(joined, "mods", "hidden.jar.disabled"), "not a zip");
         Jar(Path.Combine(other, "mods", "b.jar"), ("fabric.mod.json", """{"id":"lithium"}"""));   // never joined: still listed
+        Jar(Path.Combine(other, "mods", "home-made.jar"), ("fabric.mod.json", """{"id":"hm","name":"HM","description":"An elite packet, macro, and duping toolkit"}"""));
         Jar(Path.Combine(other, "mods", "notes.txt"), ("fabric.mod.json", """{"id":"sneaky"}"""));  // jar renamed to .txt
         var ctx = new ScanContext([new GameDir(joined, "t"), new GameDir(other, "t")]);
         var logs = new ServerLogsModule().Run(ctx).ToList();
@@ -192,6 +193,8 @@ public class ModsInventoryTests : IDisposable
         Assert.Contains(f, x => x.Title.Contains("without metadata: unknown-cheat.jar"));
         Assert.Contains(f, x => x.Title.Contains("[DISABLED]"));
         Assert.Contains(f, x => x.Title.Contains("[lithium]"));
+        Assert.Contains(f, x => x.Severity == Severity.Medium && x.Title.StartsWith("Mod describes itself like a cheat: HM"));
+        Assert.DoesNotContain(f, x => x.Title.StartsWith("Mod describes itself") && x.Title.Contains("Sodium"));
         Assert.Contains(f, x => x.Title.Contains("[sneaky]") && x.Title.Contains("DISGUISED") && x.Severity == Severity.Medium);
     }
 }
@@ -441,5 +444,113 @@ public class Phase5Tests : IDisposable
         var r = JarAnalyzer.Analyze(jar);
         Assert.True(r.Obfuscated);
         Assert.Contains("\"packages\": []", r.SuggestedJson);
+    }
+}
+
+public class RenameLogTests
+{
+    static byte[] Rec(long frn, long parent, uint reason, string name, DateTime t)
+    {
+        var nb = System.Text.Encoding.Unicode.GetBytes(name);
+        var b = new byte[60 + nb.Length];
+        BitConverter.GetBytes(b.Length).CopyTo(b, 0); BitConverter.GetBytes((ushort)2).CopyTo(b, 4);
+        BitConverter.GetBytes(frn).CopyTo(b, 8); BitConverter.GetBytes(parent).CopyTo(b, 16);
+        BitConverter.GetBytes(t.ToFileTimeUtc()).CopyTo(b, 32); BitConverter.GetBytes(reason).CopyTo(b, 40);
+        BitConverter.GetBytes((ushort)nb.Length).CopyTo(b, 56); BitConverter.GetBytes((ushort)60).CopyTo(b, 58);
+        nb.CopyTo(b, 60); return b;
+    }
+
+    [Fact]
+    public void Pairs_old_and_new_names_of_the_same_file()
+    {
+        var t = DateTime.UtcNow;
+        var buf = new byte[8].Concat(Rec(7, 99, 0x1000, "meteor-client.jar", t)).Concat(Rec(7, 99, 0x2000, "sodium-extra.jar", t))
+            .Concat(Rec(8, 99, 0x1000, "other.txt", t)).ToArray();   // old name without a new one: ignored
+        var pending = new Dictionary<long, (string, long)>(); var renames = new List<(string Old, string New, long Parent, DateTimeOffset Time)>(); DateTimeOffset? first = null;
+        RenameLogModule.Collect(buf, buf.Length, pending, renames, ref first);
+        var r = Assert.Single(renames);
+        Assert.Equal(("meteor-client.jar", "sodium-extra.jar", 99L), (r.Old, r.New, r.Parent));
+        Assert.NotNull(first);
+    }
+}
+
+public class CheatContentTests : IDisposable
+{
+    readonly string dir = Directory.CreateTempSubdirectory("ss-content").FullName;
+    public void Dispose() => Directory.Delete(dir, true);
+
+    string Jar(string name, params (string Entry, string Text)[] entries)
+    {
+        var p = Path.Combine(dir, name);
+        using var z = System.IO.Compression.ZipFile.Open(p, System.IO.Compression.ZipArchiveMode.Create);
+        foreach (var (e, t) in entries) { using var w = new StreamWriter(z.CreateEntry(e).Open()); w.Write(t); }
+        return p;
+    }
+    static (Severity Sev, string Why)? Judge(string p) => JarInspector.Judge(JarInspector.Read(p)!);
+    const string Menu = "\u0001KillAura\u0001Trigger Bot\u0001AimAssist\u0001AutoCrystal\u0001AnchorAura\u0001hover_totem\u0001";
+
+    [Fact]
+    public void Obfuscated_cheat_renamed_as_a_known_mod_is_seen_by_its_strings() =>
+        Assert.Equal(Severity.High, Judge(Jar("sodium.jar", ("fabric.mod.json", "{\"id\":\"sodium\"}"), ("a/b.class", Menu)))!.Value.Sev);
+
+    [Fact]
+    public void Cheat_hidden_in_a_nested_jar_or_behind_a_fake_folder_entry_is_seen()
+    {
+        var inner = File.ReadAllBytes(Jar("inner.jar", ("a/b.class", Menu)));
+        var p = Path.Combine(dir, "outer.jar");
+        using (var z = System.IO.Compression.ZipFile.Open(p, System.IO.Compression.ZipArchiveMode.Create)) { using var s = z.CreateEntry("META-INF/jars/lib.jar").Open(); s.Write(inner); }
+        Assert.Equal(Severity.High, Judge(p)!.Value.Sev);
+        Assert.Equal(Severity.High, Judge(Jar("trick.jar", ("a/b.class/", Menu)))!.Value.Sev);
+    }
+
+    [Fact]
+    public void Normal_mods_and_server_anticheats_are_not_flagged()
+    {
+        Assert.Null(Judge(Jar("hud.jar", ("fabric.mod.json", "{}"), ("x/ReachDisplay.class", "Reach"), ("x/ToggleSprint.class", "sprint"))));
+        Assert.Null(Judge(Jar("anticheat.jar", ("plugin.yml", "name: AC"), ("ac/KillAura.class", Menu))));
+        Assert.Null(Judge(Jar("via.jar", [("fabric.mod.json", "{}"), .. Enumerable.Range(0, 20).Select(i => ($"v/features/movement/Setting{i}.class", "x"))])));
+    }
+
+    [Fact]
+    public void Hash_list_domains_and_download_origin()
+    {
+        Assert.True(KnownCheats.Count > 300);
+        Assert.Equal("anubis", KnownCheats.Find("e60968d360d57e8cfcd68bb127f6f56c7801ddebcff331827102596a209b15f1")!.Value.Name);
+        Assert.Null(KnownCheats.Find(new string('0', 64)));
+        Assert.Equal("vape.gg", KnownCheats.Domain("www.vape.gg")); Assert.Null(KnownCheats.Domain("myvape.gg"));
+        Assert.Equal(["cdn.example.com"], Origin.Parse("[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://cdn.example.com/f.jar?token=secret\r\n"));
+    }
+
+    [Fact]
+    public void Command_line_jars_and_extra_mod_folders() =>
+        Assert.Equal(["C:\\a b\\x.jar", "D:\\y.jar", "C:\\m1", "C:\\m2"], CheatContentModule.JarsIn("java \"-javaagent:C:\\a b\\x.jar=opt\" -Dfabric.addMods=C:\\m1;C:\\m2 -jar D:\\y.jar"));
+
+    [Theory]
+    [InlineData("a.jar", "a.txt", true)]
+    [InlineData("a.txt", "a.jar", true)]
+    [InlineData("a", "a.exe", true)]
+    [InlineData("a.crdownload", "a.jar", false)]
+    [InlineData("a.jar", "a.jar.disabled", false)]
+    [InlineData("a.jar", "b.jar", false)]
+    public void Disguise_by_extension(string o, string n, bool yes) => Assert.Equal(yes, RenameLogModule.Disguised(o, n));
+
+    [Fact]
+    public void Memory_names_need_several_clues()
+    {
+        Assert.Null(MinecraftProcessModule.JudgeMemory(1, 0)); Assert.Null(MinecraftProcessModule.JudgeMemory(0, 2));
+        Assert.Equal(Severity.Medium, MinecraftProcessModule.JudgeMemory(2, 1)); Assert.Equal(Severity.High, MinecraftProcessModule.JudgeMemory(6, 0));
+    }
+
+    [System.Runtime.InteropServices.DllImport("ntdll.dll")] static extern int RtlGetCompressionWorkSpaceSize(ushort f, out uint a, out uint b);
+    [System.Runtime.InteropServices.DllImport("ntdll.dll")] static extern int RtlCompressBuffer(ushort f, byte[] s, int sl, byte[] d, int dl, int chunk, out int n, byte[] ws);
+
+    [Fact]
+    public void Reads_the_jars_java_ran_from_a_compressed_prefetch()
+    {
+        var plain = System.Text.Encoding.Unicode.GetBytes("\0\0\\VOLUME{01d}\\USERS\\X\\DOWNLOADS\\LOADER.JAR\0\\VOLUME{01d}\\WINDOWS\\A.DLL\0" + new string('z', 3000));
+        RtlGetCompressionWorkSpaceSize(4, out var ws, out _); var d = new byte[plain.Length + 1024];
+        Assert.Equal(0, RtlCompressBuffer(4, plain, plain.Length, d, d.Length, 4096, out var n, new byte[ws]));
+        byte[] file = [(byte)'M', (byte)'A', (byte)'M', 4, .. BitConverter.GetBytes(plain.Length), .. d[..n]];
+        Assert.Equal(["\\VOLUME{01d}\\USERS\\X\\DOWNLOADS\\LOADER.JAR"], SystemTracesModule.JarsIn(SystemTracesModule.Unpack(file)!));
     }
 }

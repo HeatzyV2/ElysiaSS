@@ -5,7 +5,7 @@ using System.Text.Json.Serialization;
 
 namespace SsTool.Core;
 
-public static class Tool { public const string Version = "0.4.0"; }
+public static class Tool { public const string Version = "0.5.0"; }
 
 public sealed record ReportMeta(DateTimeOffset At, bool Admin, int Instances, string? Note = null);
 

@@ -1,10 +1,21 @@
-using System.Management;
+﻿using System.Management;
 using System.Text.RegularExpressions;
 
 namespace SsTool.Core;
 
 public static class ProcessInfo
 {
+    public static int Parent(int pid)
+    {
+        try
+        {
+            using var s = new ManagementObjectSearcher($"SELECT ParentProcessId FROM Win32_Process WHERE ProcessId={pid}");
+            foreach (ManagementObject o in s.Get()) return (int)(uint)o["ParentProcessId"];
+        }
+        catch { }
+        return -1;
+    }
+
     /// <summary>Command line of a process through WMI, null if unavailable.</summary>
     public static string? CommandLine(int pid)
     {

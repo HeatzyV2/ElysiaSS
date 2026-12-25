@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Management;
 using System.Text.RegularExpressions;
 
@@ -33,19 +33,22 @@ public static class CmdLine
         {
             var path = m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value;
             var jar = Path.GetFileNameWithoutExtension(path.Split('=')[0]);
-            yield return sigs.MatchName(jar, weak: false) is { } s ? (s.Sev, $"-javaagent {path}: {s.Entry.Name}") : (Severity.Low, $"-javaagent {path}");
+            // The Modrinth App always adds this agent; its content is still checked by the file content analysis.
+            yield return Regex.IsMatch(path, @"\\ModrinthApp\\meta\\launcher-files\\theseus-[0-9a-f]+\.jar$", RegexOptions.IgnoreCase) ? (Severity.Info, $"-javaagent {path}: Modrinth App's own agent") : sigs.MatchName(jar, weak: false) is { } s ? (s.Sev, $"-javaagent {path}: {s.Entry.Name}") : (Severity.Low, $"-javaagent {path}");
         }
         foreach (Match m in Regex.Matches(cmd, @"-agent(?:path|lib):(?!jdwp)(\S+)"))
             yield return (Severity.Medium, $"native JVM agent {m.Value}");
         foreach (Match m in Regex.Matches(cmd, @"-Xbootclasspath/a:(\S+)"))
             yield return (Severity.Low, $"extra boot classpath {m.Groups[1].Value}");
+        foreach (Match m in Regex.Matches(cmd, @"-Dfabric\.addMods=\S+")) yield return (Severity.Medium, $"mods loaded from outside the mods folder: {m.Value}");
+        foreach (Match m in Regex.Matches(cmd, @"-Djava\.system\.class\.loader=\S+")) yield return (Severity.Medium, $"class loader replaced: {m.Value}");
         if (Regex.IsMatch(cmd, @"-noverify|-Xverify:none")) yield return (Severity.Low, "bytecode verification disabled");
     }
 }
 
 public static class ModuleCheck
 {
-    static readonly Regex OsTemp = new(@"\\(lwjgl_[^\\]+\\|jna\d+\.dll$)", RegexOptions.IgnoreCase); // LWJGL / JNA unpack their natives to %TEMP%
+    static readonly Regex OsTemp = new(@"\\(lwjgl_[^\\]+\\|jna\d+\.dll$|lib(?:opus|rnnoise|speex|lame)4j-[0-9a-f]+\\)", RegexOptions.IgnoreCase); // LWJGL, JNA and Simple Voice Chat unpack their natives to %TEMP%
 
     /// <summary>Folders where a DLL inside Minecraft is expected (OS, Java, the game dirs and their launcher folder).</summary>
     public static List<string> TrustedDirs(string? javaExe, IEnumerable<GameDir> games)
@@ -90,6 +93,15 @@ public sealed class MinecraftProcessModule(Signatures sigs) : IScanModule
 {
     public string Name => "Minecraft process";
 
+    public static bool IsGame(string cmd) => Regex.IsMatch(cmd, @"net\.minecraft|net\.fabricmc|knotclient|cpw\.mods|net\.neoforged|--gameDir|--accessToken|lunarclient|badlion|feather|labymod|org\.quiltmc|theseus", RegexOptions.IgnoreCase);
+
+    // What an injected or obfuscated client still leaves in memory: its module names (menu, config) and package layout. Needs several at once.
+    static readonly string[] Words = { "KillAura", "TriggerBot", "AimAssist", "AutoCrystal", "CrystalAura", "AnchorAura", "AutoAnchor", "HoverTotem", "AutoDoubleHand", "AutoHitCrystal", "ShieldDisabler", "SelfDestruct", "Kill Aura", "Trigger Bot", "Aim Assist", "Auto Crystal", "Crystal Aura", "Anchor Aura", "Hover Totem", "Auto Double Hand", "Self Destruct" };
+    static readonly string[] Layouts = { "/modules/combat/", "/module/combat/", "/hacks/combat/", "/features/combat/", "/modules/ghost/", "/modules/crystal/", "/modules/impl/combat/", "/module/impl/combat/", "/module/modules/combat/" };
+
+    /// <summary>Verdict on generic names found in memory: chat or a mod's description can hold one or two, a client holds many.</summary>
+    public static Severity? JudgeMemory(int words, int layouts) => layouts > 0 && words >= 4 || words >= 6 ? Severity.High : layouts > 0 && words >= 2 || words >= 4 ? Severity.Medium : null;
+
     public IEnumerable<Finding> Run(ScanContext ctx)
     {
         var (procs, err) = JavaProcesses();
@@ -106,9 +118,12 @@ public sealed class MinecraftProcessModule(Signatures sigs) : IScanModule
             foreach (var t in MemoryScanner.SuspiciousThreads(pid))
                 yield return new Finding(Name, Severity.High, "Thread started outside any module inside the game (typical of injected code)", $"PID {pid}: thread {t.Tid} starts at 0x{t.Start:X} in {t.Region}");
 
-            var r = MemoryScanner.Scan(pid, patterns.Keys, TimeSpan.FromSeconds(90));
+            var r = MemoryScanner.Scan(pid, IsGame(cmd) ? [.. patterns.Keys, .. Words, .. Layouts] : [.. patterns.Keys], TimeSpan.FromSeconds(90));
             if (r.Error is not null) { yield return Forensics.Skipped("Memory", r.Error); continue; }
-            foreach (var (p, addr) in r.Hits)
+            var words = r.Hits.Keys.Where(Words.Contains).ToList(); var layouts = r.Hits.Keys.Where(Layouts.Contains).ToList();
+            if (JudgeMemory(words.Select(w => w.Replace(" ", "")).Distinct().Count(), layouts.Count) is { } ms)
+                yield return new Finding(Name, ms, "Cheat module names in game memory", $"PID {pid}: {string.Join(", ", words.Concat(layouts))} — code or menu of a client, even if no jar is left on disk", null, "trace");
+            foreach (var (p, addr) in r.Hits.Where(h => patterns.ContainsKey(h.Key)))
                 yield return new Finding(Name, patterns[p].Severity, $"{patterns[p].Name} found in game memory", $"PID {pid}: class path \"{p}\" at 0x{addr:X} (code loaded now or earlier in this session)", null, "trace");
             foreach (var (addr, size) in r.MappedPes)
                 yield return new Finding(Name, Severity.High, "Manually mapped PE image in the game (typical of DLL injection)", $"PID {pid}: private memory at 0x{addr:X}, {size / 1024} KB, starts with an MZ/PE header without being loaded by Windows");

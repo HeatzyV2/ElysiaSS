@@ -10,10 +10,12 @@
 
   <ItemGroup>
     <EmbeddedResource Include="signatures.json" />
+    <EmbeddedResource Include="cheat-hashes.txt" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="System.Management" Version="11.0.1" />
+    <PackageReference Include="System.Diagnostics.EventLog" Version="11.0.1" />
   </ItemGroup>
 
 </Project>

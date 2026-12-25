@@ -23,6 +23,9 @@ dotnet test
 dotnet publish src/SsTool.App -c Release -o out      # out/ElysiaSS.exe, un seul fichier
 ```
 
+## Analyse de contenu
+Chaque `.jar`/`.zip` est ouvert (jamais exécuté) : noms de modules de triche dans le code, même obfusqué ou renommé, chargeurs cachés, agents Java, et comparaison avec `cheat-hashes.txt` (empreintes SHA-256 de cheats publiés, reprises de SnowFall SS). Un mod publié sur Modrinth n'est pas signalé pour de simples noms. Un cheat dont les noms sont chiffrés, ou qui s'est effacé de la mémoire et du disque, peut encore passer : l'absence de constat n'est pas une preuve d'innocence.
+
 ## Vérification Modrinth
 Le scan envoie à `api.modrinth.com` uniquement le SHA-1 de chaque jar du dossier `mods` (ni nom, ni chemin, ni info sur le joueur ou le PC). Un jar inconnu de Modrinth ressort en constat faible : à faire inspecter, ce n'est pas une preuve.
 

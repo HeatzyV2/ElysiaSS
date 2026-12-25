@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
@@ -101,9 +101,10 @@ public static class MemoryScanner
                 {
                     int len = (int)Math.Min(Chunk, m.RegionSize - off);
                     if (!ReadProcessMemory(h, m.BaseAddress + off, buf, (nuint)len, out var rd) || rd == 0) break;
-                    var span = buf.AsSpan(0, (int)rd);
+                    int n = (int)rd; var at = new int[remaining.Count];
+                    Parallel.For(0, remaining.Count, i => at[i] = buf.AsSpan(0, n).IndexOf(remaining[i].B));
                     for (int i = remaining.Count - 1; i >= 0; i--)
-                        if (span.IndexOf(remaining[i].B) is var ix and >= 0) { hits[remaining[i].P] = m.BaseAddress + off + (ulong)ix; remaining.RemoveAt(i); }
+                        if (at[i] >= 0) { hits[remaining[i].P] = m.BaseAddress + off + (ulong)at[i]; remaining.RemoveAt(i); }
                     bytes += (long)rd;
                     off += off + rd < m.RegionSize ? Math.Max(1, (ulong)rd - (ulong)overlap) : rd;
                 }

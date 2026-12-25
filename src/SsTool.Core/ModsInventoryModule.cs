@@ -4,16 +4,34 @@ using System.Text.RegularExpressions;
 namespace SsTool.Core;
 
 /// <summary>
-/// Lists EVERY mod of the instances where the server was joined (log or servers.dat), known or not,
+/// Lists EVERY mod of EVERY instance, known or not,
 /// so a cheat missing from signatures.json is still in front of the staff's eyes.
 /// </summary>
 public sealed class ModsInventoryModule(Func<IEnumerable<Finding>> serverFindings) : IScanModule
 {
-    public string Name => "Mods of instances that joined the server";
+    public string Name => "Mods of every instance";
     static readonly EnumerationOptions Rec = new() { RecurseSubdirectories = true, MaxRecursionDepth = 3, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
 
     // shortcut: first regex match per key, a nested "id"/"version" could be shown instead of the mod's own; upgrade to a JSON/TOML parser if it misleads.
     static string? Grab(string text, string pattern) => Regex.Match(text, pattern) is { Success: true } m ? m.Groups[1].Value : null;
+
+    static readonly Regex CheatWords = new(@"(?<!anti[ -]?)\b(cheat(s|ing)?|hack(s|ed|ing)?|dup(e|es|ing)|kill ?aura|auto ?clicker|aim ?(bot|assist)|trigger ?bot|x-?ray|bypass(es)?|ghost client|reach hack|packet (toolkit|manipulation)|crystal ?aura|scaffold|flight hack)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    static string? Description(string jar)
+    {
+        try
+        {
+            using var z = ZipFile.OpenRead(jar);
+            foreach (var n in new[] { "fabric.mod.json", "quilt.mod.json", "META-INF/neoforge.mods.toml", "META-INF/mods.toml" })
+            {
+                if (z.GetEntry(n) is not { } e) continue;
+                using var r = new StreamReader(e.Open()); var t = r.ReadToEnd();
+                return Grab(t, "\"description\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"") ?? Grab(t, "description\\s*=\\s*(?:\"\"\"|\")([\\s\\S]*?)(?:\"\"\"|\")");
+            }
+        }
+        catch { }
+        return null;
+    }
 
     static bool IsZip(string f)
     {
@@ -44,6 +62,11 @@ public sealed class ModsInventoryModule(Func<IEnumerable<Finding>> serverFinding
                 var disabled = isJar ? "" : f.EndsWith(".disabled") || f.EndsWith(".off") ? " [DISABLED]" : $" [DISGUISED as {Path.GetExtension(f)}]";
                 var title = loader is null ? $"Mod without metadata: {Path.GetFileName(f)}{disabled}" : $"Mod: {name ?? id} {version} [{id}] ({loader}){disabled}";
                 var sev = disabled.StartsWith(" [DISGUISED") ? Severity.Medium : Severity.Info;
+                // A client no signature knows (home-made, renamed, new) often gives itself away in its own description.
+                if (Description(f) is { } desc && CheatWords.Match(desc) is { Success: true } w)
+                {
+                    yield return new Finding(Name, Severity.Medium, $"Mod describes itself like a cheat: {name ?? id}", $"{f} — \"{(desc.Length > 160 ? desc[..160] + "…" : desc)}\" (matched \"{w.Value}\")", File.GetLastWriteTime(f), "mod");
+                }
                 yield return new Finding(Name, sev, title, $"{f} — {new FileInfo(f).Length / 1024} KB — sha256 {SignaturesModule.Sha(f)}{tag}", File.GetLastWriteTime(f), "mod");
                 foreach (var nested in Nested(f)) yield return new Finding(Name, Severity.Info, $"Mod bundled inside {Path.GetFileName(f)}: {nested}", f, null, "mod");
             }

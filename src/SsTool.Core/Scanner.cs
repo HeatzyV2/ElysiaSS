@@ -47,13 +47,17 @@ public static class Scanner
         try { dirs = LauncherDiscovery.DiscoverDefault(); L($"Dossiers Minecraft : {dirs.Count} en {sw.Elapsed.TotalSeconds:0.0} s"); }
         catch (Exception e) { all.Add(Forensics.Skipped("Minecraft folder discovery", e.Message)); L($"ERREUR découverte des dossiers : {e}"); }
 
+        if (admin) try { System.Diagnostics.Process.EnterDebugMode(); } catch { } // lets an administrator list handles and read processes, nothing is written
+        var modrinth = new ModrinthModule();
+        var drives = DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady && d.DriveFormat == "NTFS").Select(d => d.Name[..1]).ToList();
         IScanModule[] modules =
-        {
+        [
             new ServerLogsModule(), new ModsInventoryModule(() => all), new SignaturesModule(sigs, ExtraDirs().Concat(TempDirs())), new ProcessesModule(sigs),
             new MinecraftProcessModule(sigs), new PrefetchModule(sigs), new RegistryExecutionModule(sigs), new RecentFilesModule(sigs),
-            new RecycleBinModule(sigs), new UsnModule(sigs), new UsbModule(sigs),
-            new GameLogsModule(), new StreamProofModule(), new MacrosModule(), new ModrinthModule(),
-        };
+            new RecycleBinModule(sigs), .. drives.Select(d => new UsnModule(sigs, d)), new UsbModule(sigs),
+            new GameLogsModule(), new StreamProofModule(), new MacrosModule(), modrinth, new CheatContentModule(ExtraDirs().Concat(TempDirs()), () => modrinth.KnownPaths),
+            new GameHandlesModule(sigs), new SystemTracesModule(sigs), .. drives.Select(d => new RenameLogModule(sigs, d)),
+        ];
         var ctx = new ScanContext(dirs);
         foreach (var m in modules)
         {
