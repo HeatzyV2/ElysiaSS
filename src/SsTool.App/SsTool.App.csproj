@@ -22,7 +22,7 @@
     <DebugType>none</DebugType>
   </PropertyGroup>
 
-  <!-- The staff webhook is baked in at build time from a git-ignored file (CI writes it from a secret). Never committed. -->
+  <!-- The staff webhook is baked in at build time from a git-ignored file, for local builds only. Never committed, never in CI. -->
   <ItemGroup Condition="Exists('$(MSBuildThisFileDirectory)..\..\webhook.txt')">
     <EmbeddedResource Include="..\..\webhook.txt" LogicalName="webhook.txt" />
   </ItemGroup>
