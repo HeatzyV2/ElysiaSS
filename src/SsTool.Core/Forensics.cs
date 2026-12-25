@@ -4,6 +4,16 @@ using Microsoft.Win32;
 
 namespace SsTool.Core;
 
+/// <summary>
+/// theseus.jar is the Modrinth App's own agent: unpacked in Temp\.tmpXXXXXX, kept in meta\launcher-files. Not worth a line.
+/// Name AND place are required, and its content is still compared with known cheats, so naming a cheat theseus.jar hides nothing.
+/// </summary>
+public static class ModrinthApp
+{
+    static readonly System.Text.RegularExpressions.Regex Own = new(@"(^|\\meta\\launcher-files\\|\\Temp\\\.tmp[a-z0-9]{6}\\)theseus(-[0-9a-f]{40})?\.jar$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    public static bool Owns(string path) => Own.IsMatch(path);
+}
+
 /// <summary>Shared helpers for forensic modules. All of them only READ (live registry / files); nothing is written.</summary>
 public static class Forensics
 {
@@ -22,7 +32,7 @@ public static class Forensics
     /// <summary>Known-cheat match on any file type, plus EVERY .jar even if unknown: a cheat missing from the list must not slip through.</summary>
     public static Finding? JarOrHit(Signatures sigs, string source, string path, DateTimeOffset? time) =>
         Hit(sigs, source, path, time)
-        ?? (path.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) ? new Finding(ModuleName, Severity.Info, $".jar not in signature list ({source})", path, time, "jar") : null);
+        ?? (path.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) && !ModrinthApp.Owns(path) ? new Finding(ModuleName, Severity.Info, $".jar not in signature list ({source})", path, time, "jar") : null);
 
     public static Finding Skipped(string what, string why) => new(ModuleName, Severity.Info, $"{what} not analysed", why);
 

@@ -17,7 +17,7 @@ public sealed record FindingRow(Finding F, DateTimeOffset Seen)
     static readonly Brush High = B("#FF5C57"), Medium = B("#FFA23A"), Low = B("#C8B87A"), Info = B("#6C7380");
     public string Time => F.Time?.ToString("yyyy-MM-dd HH:mm") ?? "";
     public string SeenText => Seen.ToString("HH:mm:ss");
-    public string Sev => F.Severity switch { Severity.High => "Élevée", Severity.Medium => "Moyenne", Severity.Low => "Faible", _ => "Info" };
+    public string Sev => F.Severity.Label();
     public Brush SevBrush => F.Severity switch { Severity.High => High, Severity.Medium => Medium, Severity.Low => Low, _ => Info };
     public string Module => F.Module;
     public string Title => F.Title;
@@ -136,7 +136,7 @@ public partial class MainWindow : Window
         ScoreText.Text = v.Score.ToString(); // number of strong + medium findings, not a score
         ScoreText.Foreground = (Brush)FindResource(v.High > 0 ? "High" : v.Medium > 0 ? "Medium" : v.Low > 0 ? "Low" : "Accent");
         VerdictText.Text = v.Label;
-        SummaryText.Text = $"{v.High} élevée(s), {v.Medium} moyenne(s), {v.Low} faible(s). Il n'y a pas de verdict automatique : regarde la liste complète des mods et les preuves.";
+        SummaryText.Text = $"{v.High} cheat(s) connu(s), {v.Medium} à vérifier, {v.Low} faible(s). « À vérifier » ne veut pas dire triche : regarde la preuve et demande au joueur.";
         var conns = result.Findings.Where(f => f.Kind == "connection" && f.Time is not null).OrderBy(f => f.Time).ToList();
         ElysiaText.Text = conns.Count == 0
             ? "Aucune connexion à elysiasmp trouvée dans les logs de ce PC."

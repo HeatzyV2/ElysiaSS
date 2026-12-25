@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -25,13 +25,13 @@ public sealed record Signatures(int Version, SigEntry[] Entries)
     /// <summary>A name-only match is weak evidence: severity lowered by one (never below Low).</summary>
     public static Severity Weak(Severity s) => (Severity)Math.Max(1, (int)s - 1);
 
-    /// <summary>Best name-only match, for forensic traces where only a path is known.</summary>
+    /// <summary>Best name-only match, for forensic traces where only a path is known. Never High: a name proves nothing, anyone can use it.</summary>
     public (SigEntry Entry, Severity Sev, string Why)? MatchName(string nameNoExt, bool weak = true)
     {
         var n = nameNoExt.ToLowerInvariant();
         (SigEntry, Severity, string)? best = null;
         foreach (var e in Entries)
-            if (NameHit(e, n) is { } hit && (weak ? Weak(e.Severity) : e.Severity) is var sev && (best is null || sev > best.Value.Item2)) best = (e, sev, $"name contains \"{hit}\"");
+            if (NameHit(e, n) is { } hit && (weak ? Weak(e.Severity) : (Severity)Math.Min((int)Severity.Medium, (int)e.Severity)) is var sev && (best is null || sev > best.Value.Item2)) best = (e, sev, $"name contains \"{hit}\"");
         return best;
     }
 

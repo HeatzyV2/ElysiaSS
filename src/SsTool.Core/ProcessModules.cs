@@ -29,12 +29,12 @@ public static class CmdLine
     /// <summary>Suspicious JVM arguments. Agents let code run inside the game, so they are worth showing even though some launchers use them legitimately.</summary>
     public static IEnumerable<(Severity Sev, string Why)> Flags(string cmd, Signatures sigs)
     {
-        foreach (Match m in Regex.Matches(cmd, @"-javaagent:(?:""([^""]+)""|(\S+))"))
+        foreach (Match m in Regex.Matches(cmd, @"""-javaagent:(?<p>[^""]+)""|-javaagent:(?:""(?<p>[^""]+)""|(?<p>\S+))"))
         {
-            var path = m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value;
+            var path = m.Groups["p"].Value;
             var jar = Path.GetFileNameWithoutExtension(path.Split('=')[0]);
-            // The Modrinth App always adds this agent; its content is still checked by the file content analysis.
-            yield return Regex.IsMatch(path, @"\\ModrinthApp\\meta\\launcher-files\\theseus-[0-9a-f]+\.jar$", RegexOptions.IgnoreCase) ? (Severity.Info, $"-javaagent {path}: Modrinth App's own agent") : sigs.MatchName(jar, weak: false) is { } s ? (s.Sev, $"-javaagent {path}: {s.Entry.Name}") : (Severity.Low, $"-javaagent {path}");
+            if (path.Contains('\\') && ModrinthApp.Owns(path.Split('=')[0])) continue;
+            yield return sigs.MatchName(jar, weak: false) is { } s ? (s.Sev, $"-javaagent {path}: {s.Entry.Name}") : (Severity.Low, $"-javaagent {path}");
         }
         foreach (Match m in Regex.Matches(cmd, @"-agent(?:path|lib):(?!jdwp)(\S+)"))
             yield return (Severity.Medium, $"native JVM agent {m.Value}");
@@ -77,7 +77,7 @@ public static class ModuleCheck
 
     public static (Severity Sev, string Why)? Classify(string path, bool exists, Signatures sigs, IReadOnlyCollection<string> trusted, Func<string, string?> signerOf)
     {
-        if (!exists) return (Severity.High, "file no longer on disk (deleted after being loaded)");
+        if (!exists) return (Severity.Medium, "file no longer on disk (deleted after being loaded)");
         if (sigs.MatchName(Path.GetFileNameWithoutExtension(path), weak: false) is { } m) return (m.Sev, m.Why);
         if (path.Contains(@"\Desktop\", StringComparison.OrdinalIgnoreCase) || path.Contains(@"\Downloads\", StringComparison.OrdinalIgnoreCase)) return (Severity.Medium, "loaded from Desktop/Downloads");
         if (trusted.Any(d => path.StartsWith(d + "\\", StringComparison.OrdinalIgnoreCase)) || OsTemp.IsMatch(path)) return null;
@@ -100,7 +100,7 @@ public sealed class MinecraftProcessModule(Signatures sigs) : IScanModule
     static readonly string[] Layouts = { "/modules/combat/", "/module/combat/", "/hacks/combat/", "/features/combat/", "/modules/ghost/", "/modules/crystal/", "/modules/impl/combat/", "/module/impl/combat/", "/module/modules/combat/" };
 
     /// <summary>Verdict on generic names found in memory: chat or a mod's description can hold one or two, a client holds many.</summary>
-    public static Severity? JudgeMemory(int words, int layouts) => layouts > 0 && words >= 4 || words >= 6 ? Severity.High : layouts > 0 && words >= 2 || words >= 4 ? Severity.Medium : null;
+    public static Severity? JudgeMemory(int words, int layouts) => layouts > 0 && words >= 3 || words >= 4 ? Severity.Medium : null;
 
     public IEnumerable<Finding> Run(ScanContext ctx)
     {
@@ -116,17 +116,17 @@ public sealed class MinecraftProcessModule(Signatures sigs) : IScanModule
 
             foreach (var f in Dlls(pid, exe, ctx)) yield return f;
             foreach (var t in MemoryScanner.SuspiciousThreads(pid))
-                yield return new Finding(Name, Severity.High, "Thread started outside any module inside the game (typical of injected code)", $"PID {pid}: thread {t.Tid} starts at 0x{t.Start:X} in {t.Region}");
+                yield return new Finding(Name, Severity.Medium, "Thread started outside any module inside the game (typical of injected code)", $"PID {pid}: thread {t.Tid} starts at 0x{t.Start:X} in {t.Region}");
 
             var r = MemoryScanner.Scan(pid, IsGame(cmd) ? [.. patterns.Keys, .. Words, .. Layouts] : [.. patterns.Keys], TimeSpan.FromSeconds(90));
             if (r.Error is not null) { yield return Forensics.Skipped("Memory", r.Error); continue; }
             var words = r.Hits.Keys.Where(Words.Contains).ToList(); var layouts = r.Hits.Keys.Where(Layouts.Contains).ToList();
             if (JudgeMemory(words.Select(w => w.Replace(" ", "")).Distinct().Count(), layouts.Count) is { } ms)
-                yield return new Finding(Name, ms, "Cheat module names in game memory", $"PID {pid}: {string.Join(", ", words.Concat(layouts))} — code or menu of a client, even if no jar is left on disk", null, "trace");
+                yield return new Finding(Name, ms, "À vérifier : noms de modules suspects dans la mémoire du jeu", $"PID {pid}: {string.Join(", ", words.Concat(layouts))} — code or menu of a client, even if no jar is left on disk", null, "trace");
             foreach (var (p, addr) in r.Hits.Where(h => patterns.ContainsKey(h.Key)))
                 yield return new Finding(Name, patterns[p].Severity, $"{patterns[p].Name} found in game memory", $"PID {pid}: class path \"{p}\" at 0x{addr:X} (code loaded now or earlier in this session)", null, "trace");
             foreach (var (addr, size) in r.MappedPes)
-                yield return new Finding(Name, Severity.High, "Manually mapped PE image in the game (typical of DLL injection)", $"PID {pid}: private memory at 0x{addr:X}, {size / 1024} KB, starts with an MZ/PE header without being loaded by Windows");
+                yield return new Finding(Name, Severity.Medium, "Manually mapped PE image in the game (typical of DLL injection)", $"PID {pid}: private memory at 0x{addr:X}, {size / 1024} KB, starts with an MZ/PE header without being loaded by Windows");
             yield return new Finding(Name, Severity.Info, $"Memory scanned (PID {pid})", $"{r.Bytes >> 20} MB read{(r.Truncated ? " — STOPPED EARLY (time/size cap), result incomplete" : "")}");
         }
     }

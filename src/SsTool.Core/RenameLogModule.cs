@@ -110,7 +110,7 @@ public sealed class RenameLogModule(Signatures sigs, string drive = "C") : IScan
             : new Finding(Name, Severity.Medium, "USN journal is empty", "No record at all: the journal was probably wiped right before the check.");
 
         int shown = 0;
-        foreach (var r in renames.Where(r => Relevant(r.Old) || Relevant(r.New)).OrderByDescending(r => r.Time))
+        foreach (var r in renames.Where(r => (Relevant(r.Old) || Relevant(r.New)) && !(ModrinthApp.Owns(r.Old) && ModrinthApp.Owns(r.New))).OrderByDescending(r => r.Time))
         {
             var folder = FolderOf(h, r.Parent, folders);
             var oldHit = sigs.MatchName(Path.GetFileNameWithoutExtension(r.Old));

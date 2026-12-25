@@ -38,7 +38,11 @@ public static class JarInspector
 {
     public sealed class Facts
     {
-        public int Classes, ShortNames, OddNames, Structure;
+        public int Classes, ShortNames, OddNames, Structure, DoomsdayBlobs;
+        public long Opaque;
+        public bool Defines;
+        /// <summary>The Doomsday loader: a Java agent whose real code is encrypted in net/java/a, b, c... (seen in a sample from doomsdayclient.com, whatever the file name).</summary>
+        public string? Known => Agent && DoomsdayBlobs >= 3 ? "Doomsday" : null;
         public bool Agent, Plugin, Mod, Loader, ImGui, Truncated, Encrypted;
         public readonly SortedSet<string> ClassModules = new(StringComparer.Ordinal), TextModules = new(StringComparer.Ordinal), LoaderClasses = new(StringComparer.Ordinal);
     }
@@ -94,6 +98,7 @@ public static class JarInspector
                     // The letter before is checked here, not by a lookbehind: that keeps the regex's fast vectorised search.
                     foreach (Match m in Text.Matches(t)) if (m.Index == 0 || !char.IsAsciiLetter(t[m.Index - 1])) f.TextModules.Add(Norm(m.Value));
                     // Downloads bytes AND defines classes from them in the same class: a loader whose real code is not in this jar.
+                    if (t.Contains("defineClass", StringComparison.Ordinal)) f.Defines = true;
                     if (t.Contains("defineClass", StringComparison.Ordinal) && (t.Contains("java/net/URL", StringComparison.Ordinal) || t.Contains("java/net/http/HttpClient", StringComparison.Ordinal))) f.Loader = true;
                 }
                 else if (n.EndsWith(".jar", StringComparison.OrdinalIgnoreCase))
@@ -104,6 +109,11 @@ public static class JarInspector
                     using var sub = new ZipArchive(new MemoryStream(b), ZipArchiveMode.Read);
                     Walk(sub, f, depth + 1, ref left);
                 }
+                else if (e.Length > 0 && !n.StartsWith("META-INF/") && !n[(n.LastIndexOf('/') + 1)..].Contains('.'))
+                {
+                    f.Opaque += e.Length;
+                    if (Regex.IsMatch(n, "^net/java/[a-z]$")) f.DoomsdayBlobs++;
+                }
                 else if (depth == 0 && n is "plugin.yml" or "paper-plugin.yml" or "bungee.yml" or "velocity-plugin.json") f.Plugin = true;
                 else if (depth == 0 && n is "fabric.mod.json" or "quilt.mod.json" or "META-INF/mods.toml" or "META-INF/neoforge.mods.toml" or "mcmod.info") f.Mod = true;
                 else if (depth == 0 && n == "META-INF/MANIFEST.MF" && Bytes(e, ref left) is { } mf)
@@ -113,26 +123,27 @@ public static class JarInspector
         }
     }
 
-    /// <summary>Null = nothing cheat-like. High needs several independent clues, one alone is at most Medium.</summary>
+    /// <summary>Null = nothing cheat-like. Never High: clues in the code of an unknown file are for a human to check, only an identified cheat is called one.</summary>
     public static (Severity Sev, string Why)? Judge(Facts f)
     {
         // A server plugin (anti-cheats name their checks KillAura, Reach...) never runs in the client.
         if (f.Plugin && !f.Mod) return null;
         var why = new List<string>(); int points = 0;
         var all = f.ClassModules.Union(f.TextModules).ToList();
-        if (all.Count >= 6) { points += 4; why.Add($"{all.Count} cheat module names in its code: {string.Join(", ", all.Take(12))}"); }
-        else if (all.Count >= 3) { points += all.Count >= 5 ? 3 : 2; why.Add($"cheat module names in its code: {string.Join(", ", all)}"); }
+        if (all.Count >= 6) { points += 4; why.Add($"{all.Count} module names cheats use: {string.Join(", ", all.Take(12))}"); }
+        else if (all.Count >= 3) { points += all.Count >= 5 ? 3 : 2; why.Add($"module names cheats use: {string.Join(", ", all)}"); }
         // The layout alone proves nothing: ViaFabricPlus sorts its settings under features/movement.
-        if (f.Structure >= 5 && all.Count > 0) { points += 1; why.Add($"laid out like a cheat client ({f.Structure} classes under modules/combat, movement, ghost...)"); }
+        if (f.Structure >= 5 && all.Count > 0) { points += 1; why.Add($"classes sorted like in a client ({f.Structure} classes under modules/combat, movement, ghost...)"); }
         if (f.LoaderClasses.Count > 0) { points += 2; why.Add($"hidden loader classes: {string.Join(", ", f.LoaderClasses)}"); }
         bool obf = f.Classes >= 20 && f.ShortNames * 10 >= f.Classes * 6;
         if (f.Loader && (obf || f.Classes < 40)) { points += 2; why.Add("downloads code and loads it in memory: the real client may not be in this file"); }
+        if (f.Defines && f.Classes < 40 && f.Opaque > 100_000) { points += 3; why.Add($"{f.Opaque / 1024} KB of data without a file type next to only {f.Classes} classes that load code: the real program is probably encrypted inside"); }
         if (f.OddNames > 0 && f.OddNames * 5 >= f.Classes) { points += 1; why.Add($"{f.OddNames} class names with invisible/odd characters"); }
         if (f.Encrypted && f.Classes > 0) { points += 1; why.Add("contains unreadable or protected entries"); }
         if (f.Agent && !f.Mod && points > 0) { points += 1; why.Add("Java agent (made to be injected)"); }
         if (obf) { points += 1; why.Add($"obfuscated ({100 * f.ShortNames / f.Classes}% of class names)"); }
         if (f.ImGui && points > 0) { points += 1; why.Add("bundles ImGui (overlay menu)"); }
-        return points >= 4 ? (Severity.High, string.Join("; ", why)) : points >= 2 ? (Severity.Medium, string.Join("; ", why)) : points == 1 && obf ? (f.Mod ? Severity.Medium : Severity.Low, string.Join("; ", why) + ": its code cannot be judged automatically, ask the player what it is and have it inspected") : null;
+        return points >= 3 || f.LoaderClasses.Count > 0 ? (Severity.Medium, string.Join("; ", why)) : points == 2 && all.Count > 0 ? (Severity.Low, string.Join("; ", why)) : points >= 2 ? (Severity.Medium, string.Join("; ", why)) : points == 1 && obf ? (f.Mod ? Severity.Medium : Severity.Low, string.Join("; ", why) + ": its code cannot be judged automatically, ask the player what it is and have it inspected") : null;
     }
 }
 
@@ -154,7 +165,7 @@ public sealed class CheatContentModule(IEnumerable<string> extraDirs, Func<IRead
     static readonly HashSet<string> Hashable = new(StringComparer.OrdinalIgnoreCase) { ".jar", ".exe", ".dll", ".zip", ".rar", ".7z", ".disabled", ".off", ".tmp", ".old", ".bak" };
     static readonly HashSet<string> Documents = new(StringComparer.OrdinalIgnoreCase) { ".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp", ".epub", ".apk", ".xpi", ".crx", ".nupkg", ".vsix", ".whl" };
     const long MaxFile = 250L << 20;
-    readonly ConcurrentDictionary<string, ((Severity Sev, string Why)? Verdict, bool Partly)> verdicts = new();
+    readonly ConcurrentDictionary<string, ((Severity Sev, string Why)? Verdict, bool Partly, string? Known)> verdicts = new();
 
     static bool IsZip(string f)
     {
@@ -209,14 +220,22 @@ public sealed class CheatContentModule(IEnumerable<string> extraDirs, Func<IRead
             yield break;
         }
         if (hosts.Select(KnownCheats.Domain).FirstOrDefault(d => d is not null) is { } site)
-            yield return new Finding(Name, Severity.High, $"File downloaded from a cheat site: {i.Name}", $"{path} — {site}", time, "trace");
+            yield return new Finding(Name, Severity.Medium, $"À vérifier : fichier venant d'un site de client : {i.Name}", $"{path} — {site}", time, "trace");
         if (!zip) yield break;
         // The same file in ten folders is opened once.
-        var (judged, partly) = verdicts.GetOrAdd(sha ?? path, _ => JarInspector.Read(path) is { } x ? (JarInspector.Judge(x), x.Truncated) : (null, false));
+        var (judged, partly, client) = verdicts.GetOrAdd(sha ?? path, _ => JarInspector.Read(path) is { } x ? (JarInspector.Judge(x), x.Truncated, x.Known) : (null, false, null));
+        if (client is not null)
+        {
+            yield return new Finding(Name, Severity.High, $"KNOWN CHEAT: {client}", $"{path} — recognised by its loader structure, whatever its name{from}", time, "trace");
+            yield break;
+        }
         if (judged is not { } v) yield break;
+        if (ModrinthApp.Owns(path) && !v.Why.Contains("module names")) yield break;
+        // On CurseForge many normal mods are obfuscated.
+        if (v.Why.StartsWith("obfuscated") && hosts.Any(h => h.EndsWith("curseforge.com") || h.EndsWith("forgecdn.net"))) v.Sev = Severity.Low;
         // Reviewed and published on Modrinth: names in the code are not enough there.
-        if (known.Contains(path)) yield return new Finding(Name, Severity.Info, $"Cheat-like code, but published on Modrinth: {i.Name}", $"{path} — {v.Why}", time, "mod");
-        else yield return new Finding(Name, v.Sev, $"{(v.Why.StartsWith("obfuscated") ? "Obfuscated file" : "Cheat-like code")}: {i.Name}", $"{path} — {v.Why}{(partly ? " (partly read)" : "")}{from}", time, v.Sev >= Severity.Medium ? "trace" : "mod");
+        if (known.Contains(path)) yield return new Finding(Name, Severity.Info, $"Publié sur Modrinth, noms de modules dans le code : {i.Name}", $"{path} — {v.Why}", time, "mod");
+        else yield return new Finding(Name, v.Sev, $"À vérifier : {i.Name}{(v.Why.StartsWith("obfuscated") ? " (code illisible)" : " (code)")}", $"{path} — {v.Why}{(partly ? " (partly read)" : "")}{from}", time, v.Sev >= Severity.Medium ? "trace" : "mod");
     }
 
     static IEnumerable<string> JavaCommandLines()

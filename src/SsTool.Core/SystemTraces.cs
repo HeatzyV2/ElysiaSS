@@ -72,7 +72,7 @@ public sealed class GameHandlesModule(Signatures sigs) : IScanModule
                 bool write = (access & (VmWrite | VmOperation | CreateThread)) != 0, script = Interpreter.IsMatch(name);
                 var signer = path is null || script ? null : Authenticode.Signer(path);
                 var system = path is not null && !script && path.StartsWith(windows, StringComparison.OrdinalIgnoreCase);
-                var sev = sigs.MatchName(name, weak: false) is not null ? Severity.High : system || signer is not null || (pid == parent && !script) ? Severity.Info : path is null ? Severity.Low : write && pid != parent ? Severity.High : Severity.Medium; // a launcher can be a script: to check, not proof
+                var sev = sigs.MatchName(name, weak: false) is not null ? Severity.Medium : system || signer is not null || (pid == parent && !script) ? Severity.Info : path is null ? Severity.Low : Severity.Medium;
                 yield return new Finding(Name, sev, $"{(write ? "Can MODIFY" : "READS")} Minecraft: {name}",
                     $"PID {pid} {path ?? "(path unreadable)"} — rights 0x{access:X} on the game (PID {g.Id}) — {(pid == parent ? "started the game (launcher), " : "")}{(system ? "Windows program" : signer is not null ? $"signed {signer}" : "NOT signed or a script host")}{(script ? " — " + ProcessInfo.CommandLine(pid) : "")}", null, "process");
             }
@@ -127,7 +127,7 @@ public sealed class SystemTracesModule(Signatures sigs) : IScanModule
                 if (!seen.Add(p)) continue;
                 var hit = sigs.MatchName(Path.GetFileNameWithoutExtension(p), weak: false);
                 var user = Regex.IsMatch(p, @"\\(DOWNLOADS|DESKTOP|DOCUMENTS|TEMP|\$RECYCLE\.BIN)\\", RegexOptions.IgnoreCase);
-                if (hit is null && !user) continue; // launcher libraries
+                if (hit is null && (!user || ModrinthApp.Owns(p))) continue; // launcher libraries
                 var gone = !DriveInfo.GetDrives().Where(d => d.IsReady).Any(d => File.Exists(d.Name.TrimEnd('\\') + p));
                 yield return new Finding(Name, hit?.Sev ?? (gone ? Severity.Medium : Severity.Low), $"Java ran a jar from a user folder: {Path.GetFileName(p)}{(gone ? " (DELETED since)" : "")}", $"{p} — from {Path.GetFileName(f)}{(hit is { } h ? $" — {h.Entry.Name}" : "")}", File.GetLastWriteTime(f), "trace");
             }
@@ -142,7 +142,7 @@ public sealed class SystemTracesModule(Signatures sigs) : IScanModule
             using var k = hive.OpenSubKey(path);
             foreach (var n in new[] { "JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS" })
                 if (k?.GetValue(n) is string { Length: > 0 } v)
-                    yield return new Finding(Name, Regex.IsMatch(v, "-javaagent|-agentpath|-agentlib|addMods|bootclasspath") ? Severity.High : Severity.Low, $"Global Java option {n}", $"{v} — applied to every Java program, Minecraft included");
+                    yield return new Finding(Name, Regex.IsMatch(v, "-javaagent|-agentpath|-agentlib|addMods|bootclasspath") ? Severity.Medium : Severity.Low, $"Global Java option {n}", $"{v} — applied to every Java program, Minecraft included");
         }
     }
 
@@ -165,7 +165,7 @@ public sealed class SystemTracesModule(Signatures sigs) : IScanModule
                 var x = System.Xml.Linq.XDocument.Parse(e.ToXml());
                 string D(string n) => x.Descendants().FirstOrDefault(d => d.Name.LocalName == "Data" && (string?)d.Attribute("Name") == n)?.Value ?? "";
                 var threat = D("Threat Name"); var path = D("Path");
-                if (seen.Add(threat + path)) yield return new Finding(Name, sigs.MatchName(Path.GetFileNameWithoutExtension(path)) is not null ? Severity.High : path.Contains(".jar", StringComparison.OrdinalIgnoreCase) ? Severity.Medium : Severity.Low, $"Defender detected: {threat}", path, e.TimeCreated is { } t ? new DateTimeOffset(t) : null, "defender");
+                if (seen.Add(threat + path)) yield return new Finding(Name, sigs.MatchName(Path.GetFileNameWithoutExtension(path)) is not null ? Severity.Medium : path.Contains(".jar", StringComparison.OrdinalIgnoreCase) ? Severity.Medium : Severity.Low, $"Defender detected: {threat}", path, e.TimeCreated is { } t ? new DateTimeOffset(t) : null, "defender");
             }
     }
 

@@ -33,6 +33,28 @@ public static class Scanner
         }.Where(d => !string.IsNullOrEmpty(d) && Directory.Exists(d)).Select(d => d!).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
+    /// <summary>
+    /// One line per thing to look at: a file reported by several modules keeps its strongest finding (the others move to Info), and the versions or
+    /// copies of one unproven mod become a single line that lists every path.
+    /// </summary>
+    public static List<Finding> Merge(List<Finding> all)
+    {
+        static string? File(Finding f) => f.Module is "Cheat signatures" or "Mods of every instance" or "File content analysis" && f.Evidence.IndexOf(" — ", StringComparison.Ordinal) is > 0 and var i && Path.IsPathRooted(f.Evidence[..i]) ? f.Evidence[..i].ToLowerInvariant() : null;
+        var best = all.Where(f => f.Severity > Severity.Info && File(f) is not null).GroupBy(f => File(f)!).ToDictionary(g => g.Key, g => g.MaxBy(f => f.Severity)!);
+        all = all.Select(f => f.Severity > Severity.Info && File(f) is { } p && !ReferenceEquals(best[p], f) ? f with { Severity = Severity.Info } : f).ToList();
+
+        static string Stem(Finding f) { var n = Path.GetFileName(File(f)!); var s = System.Text.RegularExpressions.Regex.Replace(n, @"[-_ (+]*v?\d.*$|\.jar.*$", ""); return s.Length > 2 ? s : n; }
+        var res = new List<Finding>(); var groups = all.Where(f => f.Module == "File content analysis" && f.Severity is Severity.Medium or Severity.Low && File(f) is not null).GroupBy(f => (f.Severity, Stem(f))).Where(g => g.Count() > 1).ToList();
+        var grouped = groups.SelectMany(g => g).ToHashSet(ReferenceEqualityComparer.Instance);
+        res.AddRange(all.Where(f => !grouped.Contains(f)));
+        foreach (var g in groups)
+        {
+            var l = g.OrderByDescending(f => f.Time).ToList();
+            res.Add(l[0] with { Title = $"{l[0].Title} — {l.Count} fichiers", Evidence = l[0].Evidence + " — autres copies ou versions : " + string.Join(" ; ", l.Skip(1).Select(f => f.Evidence[..f.Evidence.IndexOf(" — ", StringComparison.Ordinal)])) });
+        }
+        return res;
+    }
+
     public static ScanResult Run(Signatures sigs, IProgress<string>? progress = null)
     {
         var log = new List<string>();
@@ -75,6 +97,7 @@ public static class Scanner
                 L($"{m.Name} : ERREUR après {n} constat(s), {sw.Elapsed.TotalSeconds:0.0} s\n{e}");
             }
         }
+        all = Merge(all);
         progress?.Report("Corrélation avec les connexions elysiasmp…");
         try { all.AddRange(Correlator.Run(all, TimeSpan.FromHours(4)).ToList()); }
         catch (Exception e) { all.Add(Forensics.Skipped("Correlation", e.Message)); L($"ERREUR corrélation : {e}"); }

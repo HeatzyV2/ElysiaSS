@@ -154,7 +154,7 @@ public class ForensicsTests : IDisposable
         };
         var r = Correlator.Run(all, TimeSpan.FromHours(4)).ToList();
         Assert.Single(r);
-        Assert.Equal(Severity.High, r[0].Severity);
+        Assert.Equal(Severity.Info, r[0].Severity);
         Assert.Contains("30 min", r[0].Title);
     }
 }
@@ -193,7 +193,7 @@ public class ModsInventoryTests : IDisposable
         Assert.Contains(f, x => x.Title.Contains("without metadata: unknown-cheat.jar"));
         Assert.Contains(f, x => x.Title.Contains("[DISABLED]"));
         Assert.Contains(f, x => x.Title.Contains("[lithium]"));
-        Assert.Contains(f, x => x.Severity == Severity.Medium && x.Title.StartsWith("Mod describes itself like a cheat: HM"));
+        Assert.Contains(f, x => x.Severity == Severity.Medium && x.Title.StartsWith("À vérifier : description du mod HM"));
         Assert.DoesNotContain(f, x => x.Title.StartsWith("Mod describes itself") && x.Title.Contains("Sodium"));
         Assert.Contains(f, x => x.Title.Contains("[sneaky]") && x.Title.Contains("DISGUISED") && x.Severity == Severity.Medium);
     }
@@ -207,7 +207,7 @@ public class Phase3Tests
     public void Jvm_args_flag_agents_and_known_cheats()
     {
         var f = CmdLine.Flags(@"javaw -Xmx2G -javaagent:C:\x\meteor-client.jar -agentpath:C:\x\evil.dll -agentlib:jdwp=transport=dt_socket -noverify -cp a.jar net.minecraft.client.main.Main", Sigs).ToList();
-        Assert.Contains(f, x => x.Sev == Severity.High && x.Why.Contains("Meteor"));
+        Assert.Contains(f, x => x.Sev == Severity.Medium && x.Why.Contains("Meteor"));
         Assert.Contains(f, x => x.Sev == Severity.Medium && x.Why.Contains("evil.dll"));
         Assert.DoesNotContain(f, x => x.Why.Contains("jdwp"));
         Assert.Contains(f, x => x.Why.Contains("verification"));
@@ -220,7 +220,7 @@ public class Phase3Tests
     [InlineData(@"C:\Users\x\.lunarclient\natives\foo.dll", true, null)]                         // launcher root
     [InlineData(@"C:\Users\x\Downloads\thing.dll", true, Severity.Medium)]
     [InlineData(@"C:\Users\x\AppData\Roaming\Microsoft\odd.dll", true, Severity.Low)]            // unsigned, nowhere expected
-    [InlineData(@"C:\gone.dll", false, Severity.High)]                                           // deleted after loading
+    [InlineData(@"C:\gone.dll", false, Severity.Medium)]                                           // deleted after loading
     public void Dll_classification(string path, bool exists, Severity? expected)
     {
         var trusted = ModuleCheck.TrustedDirs(@"C:\Java\jdk\bin\javaw.exe", [new GameDir(@"C:\Users\x\.lunarclient\profiles\1.21", "Lunar")])
@@ -273,9 +273,9 @@ public class Phase4Tests
         var days = Enumerable.Range(0, 8).Select(i => F(Severity.High, $"Cheat client x {i * 3} min from an elysiasmp connection")).ToList();
         Assert.Equal(1, Scoring.Score(days).Score);
         var dup = Scoring.Score([F(Severity.Medium, "Freecam"), F(Severity.Medium, "Freecam", "other instance")]);
-        Assert.Equal((1, "1 indice(s) à examiner"), (dup.Score, dup.Label));
+        Assert.Equal((1, "1 élément(s) à vérifier"), (dup.Score, dup.Label));
         var v = Scoring.Score([F(Severity.High, "a"), F(Severity.High, "b"), F(Severity.Medium, "c")]);
-        Assert.Equal((3, "2 preuve(s) forte(s) à examiner"), (v.Score, v.Label));
+        Assert.Equal((3, "2 cheat(s) connu(s), 1 élément(s) à vérifier"), (v.Score, v.Label));
     }
 
     [Fact]
@@ -307,7 +307,7 @@ public class Phase4Tests
         Assert.Empty(d.RootElement.GetProperty("allowed_mentions").GetProperty("parse").EnumerateArray());
         var emb = d.RootElement.GetProperty("embeds")[0];
         Assert.True(emb.GetProperty("description").GetString()!.Length <= 4000);
-        Assert.Contains("preuve(s) forte(s)", emb.GetProperty("title").GetString());
+        Assert.Contains("cheat(s) connu(s)", emb.GetProperty("title").GetString());
         Assert.Contains("1, dernière", emb.GetProperty("fields")[1].GetProperty("value").GetString());
     }
 
@@ -359,7 +359,7 @@ public class Phase5Tests : IDisposable
         var elsewhere = ProcessRules.JavaRules(@"java -jar C:\srv\paper.jar nogui", Sigs).ToList();
         Assert.Contains(elsewhere, r => r.Sev == Severity.Low);
         var known = ProcessRules.JavaRules(@"java -jar C:\x\meteor-client.jar", Sigs).ToList();
-        Assert.Contains(known, r => r.Sev == Severity.High);
+        Assert.Contains(known, r => r.Sev == Severity.Medium);
         Assert.Empty(ProcessRules.JavaRules(@"javaw -Xmx2G -cp libs\* net.minecraft.client.main.Main --gameDir C:\mc", Sigs));
     }
 
@@ -491,7 +491,7 @@ public class CheatContentTests : IDisposable
 
     [Fact]
     public void Obfuscated_cheat_renamed_as_a_known_mod_is_seen_by_its_strings() =>
-        Assert.Equal(Severity.High, Judge(Jar("sodium.jar", ("fabric.mod.json", "{\"id\":\"sodium\"}"), ("a/b.class", Menu)))!.Value.Sev);
+        Assert.Equal(Severity.Medium, Judge(Jar("sodium.jar", ("fabric.mod.json", "{\"id\":\"sodium\"}"), ("a/b.class", Menu)))!.Value.Sev);
 
     [Fact]
     public void Cheat_hidden_in_a_nested_jar_or_behind_a_fake_folder_entry_is_seen()
@@ -499,8 +499,8 @@ public class CheatContentTests : IDisposable
         var inner = File.ReadAllBytes(Jar("inner.jar", ("a/b.class", Menu)));
         var p = Path.Combine(dir, "outer.jar");
         using (var z = System.IO.Compression.ZipFile.Open(p, System.IO.Compression.ZipArchiveMode.Create)) { using var s = z.CreateEntry("META-INF/jars/lib.jar").Open(); s.Write(inner); }
-        Assert.Equal(Severity.High, Judge(p)!.Value.Sev);
-        Assert.Equal(Severity.High, Judge(Jar("trick.jar", ("a/b.class/", Menu)))!.Value.Sev);
+        Assert.Equal(Severity.Medium, Judge(p)!.Value.Sev);
+        Assert.Equal(Severity.Medium, Judge(Jar("trick.jar", ("a/b.class/", Menu)))!.Value.Sev);
     }
 
     [Fact]
@@ -534,11 +534,41 @@ public class CheatContentTests : IDisposable
     [InlineData("a.jar", "b.jar", false)]
     public void Disguise_by_extension(string o, string n, bool yes) => Assert.Equal(yes, RenameLogModule.Disguised(o, n));
 
+    [Theory]
+    [InlineData(@"C:\Users\x\AppData\Local\Temp\.tmpwoCnab\theseus.jar", true)]
+    [InlineData(@"C:\Users\x\AppData\Roaming\ModrinthApp\meta\launcher-files\theseus-096b185fa8c11ec9d3cd177c06a36de02acd5275.jar", true)]
+    [InlineData("theseus.jar", true)]
+    [InlineData(@"C:\Users\x\Downloads\theseus.jar", false)]
+    [InlineData(@"C:\Users\x\AppData\Local\Temp\.tmpwoCnab\nottheseus.jar", false)]
+    public void Modrinth_app_agent_is_not_reported(string path, bool own)
+    {
+        Assert.Equal(own, ModrinthApp.Owns(path));
+        if (path.Contains('\\')) Assert.Equal(own, !CmdLine.Flags($"java \"-javaagent:{path}\" x -javaagent:{path} y", Signatures.LoadEmbedded()).Any());
+    }
+
+    [Fact]
+    public void Doomsday_loader_is_recognised_by_structure_and_unknown_encrypted_loaders_are_to_check()
+    {
+        var f = JarInspector.Read(Jar("4k22a.jar", ("META-INF/MANIFEST.MF", "Premain-Class: net.java.f\r\n"), ("fabric.mod.json", "{}"), ("net/java/f.class", "defineClass"), ("net/java/a", "x"), ("net/java/b", "x"), ("net/java/c", "x")))!;
+        Assert.Equal("Doomsday", f.Known);
+        var other = JarInspector.Read(Jar("other.jar", ("fabric.mod.json", "{}"), ("q/f.class", "defineClass"), ("q/data", new string('x', 200_000))))!;
+        Assert.Null(other.Known); Assert.Equal(Severity.Medium, JarInspector.Judge(other)!.Value.Sev);
+    }
+
+    [Fact]
+    public void Merge_keeps_one_line_per_file_and_per_mod()
+    {
+        static Finding C(string p, Severity s, string m = "File content analysis") => new(m, s, "t", p + " — why", DateTimeOffset.Now, "trace");
+        var r = Scanner.Merge([C(@"C:\m\wurst.jar", Severity.High, "Cheat signatures"), C(@"C:\m\wurst.jar", Severity.Medium), C(@"C:\m\foo-1.0.jar", Severity.Medium), C(@"C:\m\foo-1.1.jar", Severity.Medium), C(@"C:\m\bar.jar", Severity.Medium)]);
+        Assert.Equal(1, r.Count(f => f.Severity == Severity.High)); Assert.Equal(2, r.Count(f => f.Severity == Severity.Medium));
+        Assert.Contains(r, f => f.Evidence.Contains("foo-1.0.jar") && f.Evidence.Contains("foo-1.1.jar"));
+    }
+
     [Fact]
     public void Memory_names_need_several_clues()
     {
         Assert.Null(MinecraftProcessModule.JudgeMemory(1, 0)); Assert.Null(MinecraftProcessModule.JudgeMemory(0, 2));
-        Assert.Equal(Severity.Medium, MinecraftProcessModule.JudgeMemory(2, 1)); Assert.Equal(Severity.High, MinecraftProcessModule.JudgeMemory(6, 0));
+        Assert.Equal(Severity.Medium, MinecraftProcessModule.JudgeMemory(3, 1)); Assert.Equal(Severity.Medium, MinecraftProcessModule.JudgeMemory(6, 0));
     }
 
     [System.Runtime.InteropServices.DllImport("ntdll.dll")] static extern int RtlGetCompressionWorkSpaceSize(ushort f, out uint a, out uint b);

@@ -47,13 +47,13 @@ public sealed class StreamProofModule : IScanModule
                 if (aff != 0)
                 {
                     hidden++;
-                    var sev = Legit.IsMatch(proc) ? Severity.Info : proc.StartsWith("java", StringComparison.OrdinalIgnoreCase) || (top && transp) ? Severity.High : Severity.Medium;
+                    var sev = Legit.IsMatch(proc) ? Severity.Info : proc.StartsWith("java", StringComparison.OrdinalIgnoreCase) || (top && transp) ? Severity.Medium : Severity.Low;
                     found.Add(new Finding(Name, sev, $"Window hidden from screen capture: {proc}.exe", $"\"{title}\" — {(aff == 0x11 ? "invisible to capture" : "shown black in capture")} — {w}x{hh} — {path}. The staff cannot see it in a screenshare: ask the player to show it."));
                 }
                 else if (top && transp && w >= 300 && hh >= 200 && !OverlayOk.IsMatch(proc))
                 {
                     overlays++;
-                    found.Add(new Finding(Name, proc.StartsWith("java", StringComparison.OrdinalIgnoreCase) ? Severity.High : Severity.Medium, $"Transparent overlay over the screen: {proc}.exe", $"\"{title}\" — {w}x{hh} — {path}. Click-through window laid over the game (possible ESP/HUD)."));
+                    found.Add(new Finding(Name, proc.StartsWith("java", StringComparison.OrdinalIgnoreCase) ? Severity.Medium : Severity.Low, $"Transparent overlay over the screen: {proc}.exe", $"\"{title}\" — {w}x{hh} — {path}. Click-through window laid over the game (possible ESP/HUD)."));
                 }
             }
             catch { }
@@ -137,8 +137,8 @@ public sealed class GameLogsModule : IScanModule
                 var text = Read(f);
                 if (text.Length == 0) continue;
                 var t = File.GetLastWriteTime(f);
-                if (First(Cheat, text) is { } m) yield return new Finding(Name, Severity.Medium, $"Cheat client in a game log: {m.Value.Trim()}", $"{f} ({g.Launcher}) — line: {Line(text, m.Index)}", t, "trace");
-                if (First(Toggle, text) is { } tg) yield return new Finding(Name, Severity.Medium, $"Cheat module toggle in a game log: {tg.Value.Trim()}", $"{f} ({g.Launcher}) — line: {Line(text, tg.Index)}", t, "trace");
+                if (First(Cheat, text) is { } m) yield return new Finding(Name, Severity.Medium, $"À vérifier : nom de client dans un log du jeu : {m.Value.Trim()}", $"{f} ({g.Launcher}) — line: {Line(text, m.Index)}", t, "trace");
+                if (First(Toggle, text) is { } tg) yield return new Finding(Name, Severity.Medium, $"À vérifier : module activé dans un log du jeu : {tg.Value.Trim()}", $"{f} ({g.Launcher}) — line: {Line(text, tg.Index)}", t, "trace");
                 if (!f.EndsWith("latest.log", StringComparison.OrdinalIgnoreCase)) continue;
 
                 var loaded = new List<string>(); bool inList = false;
@@ -179,8 +179,8 @@ public sealed class MacrosModule : IScanModule
     public static (Severity Sev, string Why)? Analyse(string t)
     {
         bool click = Click.IsMatch(t), loop = Loop.IsMatch(t), held = Held.IsMatch(t);
-        if (click && (loop || held)) return (Severity.High, "AUTOCLICKER: sends mouse clicks in a loop" + (held ? " while a mouse button is held" : "") + (Rand.IsMatch(t) ? ", with a random delay to look human" : ""));
-        if (click) return (Severity.Medium, "sends mouse clicks");
+        if (click && (loop || held)) return (Severity.Medium, "sends mouse clicks in a loop" + (held ? " while a mouse button is held" : "") + (Rand.IsMatch(t) ? ", with a random delay to look human" : ""));
+        if (click) return (Severity.Low, "sends mouse clicks");
         return null;
     }
 
@@ -203,7 +203,7 @@ public sealed class MacrosModule : IScanModule
                 yield return new Finding(Name, a?.Sev ?? Severity.Medium, $"AutoHotkey script RUNNING: {(scr is null ? "unknown script" : Path.GetFileName(scr))}", $"PID {p.Id} {scr} — {a?.Why ?? "may remap keys: ask the player to close it and show it"}", null, "process");
             }
             else if (ClickProg.IsMatch(name) || (path is not null && ClickProg.IsMatch(Path.GetFileName(path))))
-                yield return new Finding(Name, Severity.High, $"Autoclicker RUNNING: {name}", $"PID {p.Id} {path}", null, "process");
+                yield return new Finding(Name, Severity.Medium, $"Autoclicker RUNNING: {name}", $"PID {p.Id} {path}", null, "process");
             else if (MouseSoft.IsMatch(name))
                 yield return new Finding(Name, Severity.Info, $"Mouse software open: {name}", "May hold macros: ask the player to open its Macros / Assignments tab.");
         }
@@ -222,8 +222,8 @@ public sealed class MacrosModule : IScanModule
                 var a = isMacroFile ? null : Analyse(Text(f));
                 if (f.EndsWith(".lua", StringComparison.OrdinalIgnoreCase) && !Regex.IsMatch(Text(f), "PressMouseButton|PressAndReleaseMouseButton|MoveMouseRelative")) continue;
                 n++;
-                if (a is { } r) yield return new Finding(Name, r.Sev == Severity.High && !recent ? Severity.Medium : r.Sev, $"Macro script: {Path.GetFileName(f)}", $"{f} — {r.Why} — modified {File.GetLastWriteTime(f):yyyy-MM-dd}", File.GetLastWriteTime(f), "trace");
-                else if (isMacroFile) yield return new Finding(Name, recent ? Severity.Medium : Severity.Info, $"Recorded macro file: {Path.GetFileName(f)}", $"{f} — recorded mouse/keyboard macro — modified {File.GetLastWriteTime(f):yyyy-MM-dd}", File.GetLastWriteTime(f), "trace");
+                if (a is { } r) yield return new Finding(Name, r.Sev == Severity.Medium && !recent ? Severity.Low : r.Sev, $"Macro script: {Path.GetFileName(f)}", $"{f} — {r.Why} — modified {File.GetLastWriteTime(f):yyyy-MM-dd}", File.GetLastWriteTime(f), "trace");
+                else if (isMacroFile) yield return new Finding(Name, recent ? Severity.Low : Severity.Info, $"Recorded macro file: {Path.GetFileName(f)}", $"{f} — recorded mouse/keyboard macro — modified {File.GetLastWriteTime(f):yyyy-MM-dd}", File.GetLastWriteTime(f), "trace");
             }
         }
     }

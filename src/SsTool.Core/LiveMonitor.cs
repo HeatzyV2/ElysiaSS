@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Management;
 
 namespace SsTool.Core;
@@ -91,6 +91,7 @@ public sealed class LiveMonitor : IDisposable
     {
         path ??= shown;
         if (!(onlyJar ? new[] { ".jar" } : Ext).Any(x => path.EndsWith(x, StringComparison.OrdinalIgnoreCase))) return;
+        if (ModrinthApp.Owns(path)) return;
         var sig = sigs.MatchName(Path.GetFileNameWithoutExtension(path), weak: false);
         Raise(sig is { } s && s.Sev > baseSev ? s.Sev : baseSev, $"{what} pendant la surveillance{(sig is { } k ? $" ({k.Entry.Name})" : "")}", shown);
     }
@@ -147,7 +148,7 @@ public sealed class LiveMonitor : IDisposable
     void JavaThreads(int pid)
     {
         foreach (var t in MemoryScanner.SuspiciousThreads(pid))
-            Raise(Severity.High, "Thread démarré hors de tout module dans le jeu (code injecté probable)", $"PID {pid}: thread {t.Tid} à 0x{t.Start:X} dans {t.Region}", $"thr|{pid}|{t.Tid}");
+            Raise(Severity.Medium, "Thread démarré hors de tout module dans le jeu (code injecté probable)", $"PID {pid}: thread {t.Tid} à 0x{t.Start:X} dans {t.Region}", $"thr|{pid}|{t.Tid}");
     }
 
     void JavaDlls(Process p)
@@ -179,7 +180,7 @@ public sealed class LiveMonitor : IDisposable
                 foreach (var (pat, addr) in r.Hits)
                     Raise(patterns[pat].Severity, $"{patterns[pat].Name} détecté en mémoire", $"PID {p.Id}: \"{pat}\" à 0x{addr:X}", $"mem|{p.Id}|{pat}");
                 foreach (var (addr, size) in r.MappedPes)
-                    Raise(Severity.High, "Image PE mappée à la main dans le jeu (injection probable)", $"PID {p.Id}: 0x{addr:X}, {size / 1024} Ko", $"pe|{p.Id}|{addr}");
+                    Raise(Severity.Medium, "Image PE mappée à la main dans le jeu (injection probable)", $"PID {p.Id}: 0x{addr:X}, {size / 1024} Ko", $"pe|{p.Id}|{addr}");
             }
             finally { p.Dispose(); }
         }

@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 
@@ -49,7 +49,7 @@ public sealed class UsnModule(Signatures sigs, string drive = "C") : IScanModule
                         yield return new Finding(Forensics.ModuleName, m.Sev, $"Trace of {m.Entry.Name} (USN: {what})", $"{name} — {m.Why}", time, "trace");
                 }
                 // Every deleted/renamed .jar, known or not. "created" is skipped on purpose: launchers create thousands of library jars.
-                else if (name.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) && (reason & (Delete | RenameOld)) != 0 && seen.Add($"{name}|{what}"))
+                else if (name.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) && !ModrinthApp.Owns(name) && (reason & (Delete | RenameOld)) != 0 && seen.Add($"{name}|{what}"))
                     yield return new Finding(Forensics.ModuleName, Severity.Info, $".jar not in signature list (USN: {what})", name, time, "jar");
             }
         }

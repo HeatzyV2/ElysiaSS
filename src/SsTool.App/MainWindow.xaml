@@ -120,8 +120,8 @@
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                     <Grid Margin="0,0,0,10">
                         <StackPanel Orientation="Horizontal">
-                            <ToggleButton x:Name="ChipHigh" Style="{StaticResource Chip}" Content="Élevée" IsChecked="True" Click="Filter_Changed"/>
-                            <ToggleButton x:Name="ChipMed" Style="{StaticResource Chip}" Content="Moyenne" IsChecked="True" Click="Filter_Changed"/>
+                            <ToggleButton x:Name="ChipHigh" Style="{StaticResource Chip}" Content="Cheat connu" IsChecked="True" Click="Filter_Changed"/>
+                            <ToggleButton x:Name="ChipMed" Style="{StaticResource Chip}" Content="À vérifier" IsChecked="True" Click="Filter_Changed"/>
                             <ToggleButton x:Name="ChipLow" Style="{StaticResource Chip}" Content="Faible" IsChecked="True" Click="Filter_Changed"/>
                             <ToggleButton x:Name="ChipInfo" Style="{StaticResource Chip}" Content="Info" IsChecked="True" Click="Filter_Changed"/>
                         </StackPanel>

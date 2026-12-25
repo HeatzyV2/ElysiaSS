@@ -1,4 +1,4 @@
-using SsTool.Core;
+﻿using SsTool.Core;
 
 // Read-only scan. Prints findings; writes nothing to the player's PC.
 Console.OutputEncoding = System.Text.Encoding.UTF8;
@@ -17,7 +17,7 @@ foreach (var d in r.GameDirs) Console.WriteLine($"  [{d.Launcher}] {d.Path}");
 foreach (var g in r.Findings.GroupBy(f => f.Module))
 {
     Console.WriteLine($"\n== {g.Key} ==");
-    foreach (var f in g.OrderBy(f => f.Time)) Console.WriteLine($"  {f.Time:yyyy-MM-dd HH:mm:ss}  [{f.Severity}] {f.Title}\n      {f.Evidence}");
+    foreach (var f in g.OrderBy(f => f.Time)) Console.WriteLine($"  {f.Time:yyyy-MM-dd HH:mm:ss}  [{f.Severity.Label()}] {f.Title}\n      {f.Evidence}");
 }
 Console.WriteLine("\n== scan log =="); foreach (var l in r.Log) Console.WriteLine(l);
 Console.WriteLine("\n" + ReportBuilder.Text(r.Findings, new ReportMeta(r.At, r.Admin, r.GameDirs.Count)).Split('\n')[0]);

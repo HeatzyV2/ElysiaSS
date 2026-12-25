@@ -65,7 +65,7 @@ public sealed class ModsInventoryModule(Func<IEnumerable<Finding>> serverFinding
                 // A client no signature knows (home-made, renamed, new) often gives itself away in its own description.
                 if (Description(f) is { } desc && CheatWords.Match(desc) is { Success: true } w)
                 {
-                    yield return new Finding(Name, Severity.Medium, $"Mod describes itself like a cheat: {name ?? id}", $"{f} — \"{(desc.Length > 160 ? desc[..160] + "…" : desc)}\" (matched \"{w.Value}\")", File.GetLastWriteTime(f), "mod");
+                    yield return new Finding(Name, Severity.Medium, $"À vérifier : description du mod {name ?? id}", $"{f} — \"{(desc.Length > 160 ? desc[..160] + "…" : desc)}\" (matched \"{w.Value}\")", File.GetLastWriteTime(f), "mod");
                 }
                 yield return new Finding(Name, sev, title, $"{f} — {new FileInfo(f).Length / 1024} KB — sha256 {SignaturesModule.Sha(f)}{tag}", File.GetLastWriteTime(f), "mod");
                 foreach (var nested in Nested(f)) yield return new Finding(Name, Severity.Info, $"Mod bundled inside {Path.GetFileName(f)}: {nested}", f, null, "mod");

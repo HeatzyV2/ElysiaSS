@@ -27,11 +27,11 @@ public static partial class DiscordWebhook
         foreach (var f in all.Where(f => f.Severity >= Severity.Medium).GroupBy(f => (f.Module, f.Title)).Select(g => g.First())
                      .OrderByDescending(f => f.Severity).ThenBy(f => f.Time).Take(12))
         {
-            var line = $"**{f.Severity}** · {Cut(f.Title, 100)}\n`{Cut(f.Evidence.Replace('`', '\''), 140)}`\n";
+            var line = $"**{f.Severity.Label()}** · {Cut(f.Title, 100)}\n`{Cut(f.Evidence.Replace('`', '\''), 140)}`\n";
             if (sb.Length + line.Length > 3800) break;
             sb.Append(line);
         }
-        return sb.Length == 0 ? "Aucune preuve de niveau moyen ou élevé." : sb.ToString();
+        return sb.Length == 0 ? "Aucun cheat connu, rien à vérifier." : sb.ToString();
     }
 
     public static string BuildPayload(IReadOnlyList<Finding> all, ReportMeta meta)
@@ -47,7 +47,7 @@ public static partial class DiscordWebhook
             footer = new { text = $"Elysia SS {Tool.Version} · lecture seule" + (string.IsNullOrWhiteSpace(meta.Note) ? "" : $" · {Cut(meta.Note, 80)}") },
             fields = new[]
             {
-                new { name = "Élevées / Moyennes / Faibles", value = $"{v.High} / {v.Medium} / {v.Low}", inline = true },
+                new { name = "Cheats connus / À vérifier / Faibles", value = $"{v.High} / {v.Medium} / {v.Low}", inline = true },
                 new { name = "Connexions elysiasmp", value = conns.Count == 0 ? "aucune" : $"{conns.Count}, dernière {conns[^1].Time:yyyy-MM-dd HH:mm}", inline = true },
                 new { name = "Analyse", value = $"{(meta.Admin ? "administrateur" : "sans droits admin (analyse partielle)")} · {meta.Instances} instance(s)", inline = true },
             },

@@ -1,4 +1,4 @@
-using System.IO.Compression;
+﻿using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 
@@ -11,7 +11,7 @@ namespace SsTool.Core;
 public sealed class SignaturesModule(Signatures sigs, IEnumerable<string>? extraDirs = null) : IScanModule
 {
     public string Name => "Cheat signatures";
-    static readonly string[] Ext = { ".jar", ".zip", ".exe", ".dll", ".rar", ".7z" };
+    static readonly string[] Ext = { ".jar", ".zip", ".exe", ".dll", ".rar", ".7z", ".disabled", ".off" };
     static readonly EnumerationOptions Rec = new() { RecurseSubdirectories = true, MaxRecursionDepth = 3, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
 
     public IEnumerable<Finding> Run(ScanContext ctx)
@@ -31,11 +31,11 @@ public sealed class SignaturesModule(Signatures sigs, IEnumerable<string>? extra
 
     Finding? Inspect(string file, bool listUnknownJar)
     {
-        var jar = Path.GetExtension(file).ToLowerInvariant() is ".jar" or ".zip" ? ListEntries(file) : null;
+        var jar = Path.GetExtension(file).ToLowerInvariant() is ".jar" or ".zip" or ".disabled" or ".off" ? ListEntries(file) : null;
         var m = Match(file, jar, null);
         if (m is null && sigs.Entries.Any(e => e.Sha256 is { Length: > 0 })) m = Match(file, jar, Sha(file));
         // Downloads/Desktop/Temp: every .jar is listed, known or not (a loader or injector dropped there must not pass just because it is unknown).
-        if (m is null) return listUnknownJar && file.EndsWith(".jar", StringComparison.OrdinalIgnoreCase)
+        if (m is null) return listUnknownJar && !ModrinthApp.Owns(file) && file.EndsWith(".jar", StringComparison.OrdinalIgnoreCase)
             ? new Finding(Name, Severity.Info, ".jar not in signature list (Downloads/Desktop/Temp)", $"{file} — {new FileInfo(file).Length / 1024} KB — sha256 {Sha(file)}", File.GetLastWriteTime(file), "jar")
             : null;
         return Make(m.Value, file, File.GetLastWriteTime(file), Sha(file));

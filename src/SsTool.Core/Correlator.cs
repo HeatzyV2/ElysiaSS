@@ -10,7 +10,7 @@ public static class Correlator
         {
             var (c, delta) = conns.Select(c => (c, d: (c.Time!.Value - t.Time!.Value).Duration())).OrderBy(x => x.d).FirstOrDefault();
             if (c is null || delta > window) continue;
-            yield return new Finding("Correlation", (Severity)Math.Min((int)Severity.High, (int)t.Severity + 1),
+            yield return new Finding("Correlation", t.Severity == Severity.High ? Severity.High : Severity.Info, // being close to a connection proves nothing about an unproven item
                 $"{t.Title} {(int)delta.TotalMinutes} min from an elysiasmp connection",
                 $"{t.Evidence}  <->  {c.Evidence}", t.Time, "correlation");
         }
