@@ -23,6 +23,22 @@ dotnet test
 dotnet publish src/SsTool.App -c Release -o out      # out/ElysiaSS.exe, un seul fichier
 ```
 
+## Version PowerShell
+`ElysiaSS.ps1` est le même outil en un seul script lisible : même moteur, même fenêtre, aucun exe ni .NET à installer. Une seule commande à coller dans PowerShell (Windows 10/11), rien à télécharger à la main :
+
+```powershell
+irm https://raw.githubusercontent.com/HeatzyV2/ElysiaSS/main/ElysiaSS.ps1 | iex
+```
+
+Ou, avec le fichier déjà sur le PC :
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\ElysiaSS.ps1
+```
+
+Le webhook se fournit par un `webhook.txt` à côté du script (jamais intégré : un script se lit en clair).
+Le fichier est généré depuis `src/` : après un changement du code, lancer `ps1\build.ps1` (SDK .NET 10 et Visual Studio Build Tools), puis `ps1\test.ps1`.
+
 ## Analyse de contenu
 Chaque `.jar`/`.zip` est ouvert (jamais exécuté) : noms de modules de triche dans le code, même obfusqué ou renommé, chargeurs cachés, agents Java, et comparaison avec `cheat-hashes.txt` (empreintes SHA-256 de cheats publiés, reprises de SnowFall SS). Un mod publié sur Modrinth n'est pas signalé pour de simples noms. Un cheat dont les noms sont chiffrés, ou qui s'est effacé de la mémoire et du disque, peut encore passer : l'absence de constat n'est pas une preuve d'innocence.
 
