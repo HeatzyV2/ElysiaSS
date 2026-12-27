@@ -1639,13 +1639,24 @@ namespace SsTool
 		internal static IEnumerable<FileSystemInfo> Walk(string dir, string pattern, System.IO.EnumerationOptions o, int depth)
 		{
 			List<string> subs = new List<string>();
-			using (IEnumerator<FileSystemInfo> enumerator = new System.IO.DirectoryInfo(Path.Long(dir)).EnumerateFileSystemInfos().GetEnumerator())
+			IEnumerator<FileSystemInfo> e;
+			try
+			{
+				e = new System.IO.DirectoryInfo(Path.Long(dir)).EnumerateFileSystemInfos().GetEnumerator();
+			}
+			catch (Exception x2)
+			{
+				if (depth <= 0 || !o.IgnoreInaccessible || (!(x2 is UnauthorizedAccessException) && !(x2 is IOException)))
+					throw;
+				yield break;
+			}
+			using (e)
 			{
 				while (true)
 				{
 					try
 					{
-						if (!enumerator.MoveNext())
+						if (!e.MoveNext())
 							break;
 					}
 					catch (Exception x)
@@ -1654,7 +1665,7 @@ namespace SsTool
 							break;
 						throw;
 					}
-					FileSystemInfo i = enumerator.Current;
+					FileSystemInfo i = e.Current;
 					if ((i.Attributes & o.AttributesToSkip) == 0)
 					{
 						if (o.RecurseSubdirectories && depth < o.MaxRecursionDepth && (i.Attributes & FileAttributes.Directory) != 0)

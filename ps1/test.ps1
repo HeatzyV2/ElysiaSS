@@ -28,6 +28,18 @@ static class TestCompat {
     extension(ZipFile) { public static System.IO.Compression.ZipArchive Open(string p, System.IO.Compression.ZipArchiveMode m) => System.IO.Compression.ZipFile.Open(p, m); }
 }
 static class Runner {
+    // One folder the user cannot open must not hide the files next to it.
+    static void LockedFolder() {
+        var root = Directory.CreateTempSubdirectory("sslocked"); var sub = root.CreateSubdirectory("a"); root.CreateSubdirectory("b");
+        File.WriteAllBytes(System.IO.Path.Combine(root.FullName, "b", "x.jar"), new byte[1]);
+        var rule = new System.Security.AccessControl.FileSystemAccessRule(System.Security.Principal.WindowsIdentity.GetCurrent().User, System.Security.AccessControl.FileSystemRights.ListDirectory, System.Security.AccessControl.AccessControlType.Deny);
+        var acl = sub.GetAccessControl(); acl.AddAccessRule(rule); sub.SetAccessControl(acl);
+        try {
+            Assert.ThrowsAny<UnauthorizedAccessException>(() => sub.GetFiles());
+            Assert.Single(Directory.EnumerateFiles(root.FullName, "*", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 3, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint }));
+        }
+        finally { acl.RemoveAccessRule(rule); sub.SetAccessControl(acl); root.Delete(true); }
+    }
     static int Main() {
         int ok = 0, bad = 0;
         foreach (var t in typeof(Runner).Assembly.GetTypes()) foreach (var m in t.GetMethods()) {
@@ -40,6 +52,7 @@ static class Runner {
                 finally { (o as IDisposable)?.Dispose(); }
             }
         }
+        try { LockedFolder(); ok++; } catch (Exception e) { bad++; Console.WriteLine("FAIL LockedFolder\n" + e); }
         Console.WriteLine(ok + " passed, " + bad + " failed"); return bad;
     }
 }

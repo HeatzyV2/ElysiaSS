@@ -323,7 +323,11 @@ namespace SsTool
         internal static IEnumerable<FileSystemInfo> Walk(string dir, string pattern, EnumerationOptions o, int depth)
         {
             var subs = new List<string>();
-            using (var e = new System.IO.DirectoryInfo(Path.Long(dir)).EnumerateFileSystemInfos().GetEnumerator())
+            IEnumerator<FileSystemInfo> e;
+            // .NET Framework already throws here, not at the first MoveNext, when the folder is locked or gone.
+            try { e = new System.IO.DirectoryInfo(Path.Long(dir)).EnumerateFileSystemInfos().GetEnumerator(); }
+            catch (Exception x) { if (depth > 0 && o.IgnoreInaccessible && (x is UnauthorizedAccessException || x is IOException)) yield break; throw; }
+            using (e)
                 while (true)
                 {
                     try { if (!e.MoveNext()) break; }
