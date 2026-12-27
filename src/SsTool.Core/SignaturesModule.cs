@@ -36,7 +36,7 @@ public sealed class SignaturesModule(Signatures sigs, IEnumerable<string>? extra
         if (m is null && sigs.Entries.Any(e => e.Sha256 is { Length: > 0 })) m = Match(file, jar, Sha(file));
         // Downloads/Desktop/Temp: every .jar is listed, known or not (a loader or injector dropped there must not pass just because it is unknown).
         if (m is null) return listUnknownJar && !ModrinthApp.Owns(file) && file.EndsWith(".jar", StringComparison.OrdinalIgnoreCase)
-            ? new Finding(Name, Severity.Info, ".jar not in signature list (Downloads/Desktop/Temp)", $"{file} — {new FileInfo(file).Length / 1024} KB — sha256 {Sha(file)}", File.GetLastWriteTime(file), "jar")
+            ? new Finding(Name, Severity.Info, ".jar not in signature list (Downloads/Desktop/Temp)", $"{file} — {Size(file)} — sha256 {Sha(file)}", File.GetLastWriteTime(file), "jar")
             : null;
         return Make(m.Value, file, File.GetLastWriteTime(file), Sha(file));
     }
@@ -72,6 +72,12 @@ public sealed class SignaturesModule(Signatures sigs, IEnumerable<string>? extra
             return Convert.ToHexString(SHA256.HashData(fs)).ToLowerInvariant();
         }
         catch { return null; }
+    }
+
+    // A file deleted while the scan runs is still reported and must not end the module.
+    internal static string Size(string file)
+    {
+        try { return $"{new FileInfo(file).Length / 1024} KB"; } catch { return "unreadable or DELETED during the scan"; }
     }
 
     static IEnumerable<string> Safe(Func<IEnumerable<string>> f) { try { return f().ToList(); } catch { return []; } }

@@ -67,7 +67,7 @@ public sealed class ModsInventoryModule(Func<IEnumerable<Finding>> serverFinding
                 {
                     yield return new Finding(Name, Severity.Medium, $"À vérifier : description du mod {name ?? id}", $"{f} — \"{(desc.Length > 160 ? desc[..160] + "…" : desc)}\" (matched \"{w.Value}\")", File.GetLastWriteTime(f), "mod");
                 }
-                yield return new Finding(Name, sev, title, $"{f} — {new FileInfo(f).Length / 1024} KB — sha256 {SignaturesModule.Sha(f)}{tag}", File.GetLastWriteTime(f), "mod");
+                yield return new Finding(Name, sev, title, $"{f} — {SignaturesModule.Size(f)} — sha256 {SignaturesModule.Sha(f)}{tag}", File.GetLastWriteTime(f), "mod");
                 foreach (var nested in Nested(f)) yield return new Finding(Name, Severity.Info, $"Mod bundled inside {Path.GetFileName(f)}: {nested}", f, null, "mod");
             }
 

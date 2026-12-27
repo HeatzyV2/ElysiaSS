@@ -5381,7 +5381,7 @@ namespace SsTool.Core
 						if (w != null && w.Success)
 							yield return new Finding(Name, Severity.Medium, "\u00c0 v\u00e9rifier : description du mod " + (name ?? id), f2 + " \u2014 \"" + ((desc.Length > 160) ? (desc.Substring(0, 160) + "\u2026") : desc) + "\" (matched \"" + w.Value + "\")", File.GetLastWriteTime(f2), "mod");
 					}
-					yield return new Finding(Name, sev, title, string.Format("{0} \u2014 {1} KB \u2014 sha256 {2}{3}", f2, new FileInfo(f2).Length / 1024, SignaturesModule.Sha(f2), tag), File.GetLastWriteTime(f2), "mod");
+					yield return new Finding(Name, sev, title, f2 + " \u2014 " + SignaturesModule.Size(f2) + " \u2014 sha256 " + SignaturesModule.Sha(f2) + tag, File.GetLastWriteTime(f2), "mod");
 					foreach (string nested in Nested(f2))
 					{
 						yield return new Finding(Name, Severity.Info, "Mod bundled inside " + Path.GetFileName(f2) + ": " + nested, f2, null, "mod");
@@ -7107,7 +7107,7 @@ namespace SsTool.Core
 			{
 				if (!listUnknownJar || ModrinthApp.Owns(file) || !file.EndsWith(".jar", StringComparison.OrdinalIgnoreCase))
 					return null;
-				return new Finding(Name, Severity.Info, ".jar not in signature list (Downloads/Desktop/Temp)", string.Format("{0} \u2014 {1} KB \u2014 sha256 {2}", file, new FileInfo(file).Length / 1024, Sha(file)), File.GetLastWriteTime(file), "jar");
+				return new Finding(Name, Severity.Info, ".jar not in signature list (Downloads/Desktop/Temp)", file + " \u2014 " + Size(file) + " \u2014 sha256 " + Sha(file), File.GetLastWriteTime(file), "jar");
 			}
 			return Make(i.Value, file, File.GetLastWriteTime(file), Sha(file));
 		}
@@ -7171,6 +7171,18 @@ namespace SsTool.Core
 			catch
 			{
 				return null;
+			}
+		}
+
+		internal static string Size(string file)
+		{
+			try
+			{
+				return string.Format("{0} KB", new FileInfo(file).Length / 1024);
+			}
+			catch
+			{
+				return "unreadable or DELETED during the scan";
 			}
 		}
 

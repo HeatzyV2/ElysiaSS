@@ -377,6 +377,22 @@ public class Phase5Tests : IDisposable
     }
 
     [Fact]
+    public void Jar_deleted_during_the_scan_does_not_stop_the_module()
+    {
+        var dl = Path.Combine(root, "Vanish"); Directory.CreateDirectory(dl);
+        foreach (var n in new[] { "a.jar", "b.jar", "c.jar" })
+            using (var z = ZipFile.Open(Path.Combine(dl, n), ZipArchiveMode.Create)) z.CreateEntry("a/B.class");
+        var f = new List<Finding>();
+        foreach (var x in new SignaturesModule(Sigs, [dl]).Run(new ScanContext([])))
+        {
+            f.Add(x);
+            if (f.Count == 1) File.Delete(Path.Combine(dl, "b.jar"));
+        }
+        Assert.Equal(3, f.Count);
+        Assert.Contains("DELETED during the scan", f[1].Evidence);
+    }
+
+    [Fact]
     public async Task Live_monitor_watches_only_jars_in_jar_only_folders()
     {
         var tmp = Path.Combine(root, "Temp"); Directory.CreateDirectory(tmp);
