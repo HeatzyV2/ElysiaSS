@@ -25,6 +25,9 @@ $moteur = @'
 {{ENGINE}}
 '@
 
+# Salon Discord du staff ou part le rapport. Un webhook.txt a cote du script passe avant. Visible par tous : s'il est spamme ou supprime, en creer un autre et le changer ici.
+$webhook = 'https://discord.com/api/webhooks/1583087775412920441/as4ERqYCprTA9x9H5yHlDuiUiKOEdiATX9xd-N8PgeAGOp8f-irPzP2Mo3k5M567SsqV'
+
 # --- lancement ---
 $script = $PSCommandPath
 $url = 'https://raw.githubusercontent.com/HeatzyV2/ElysiaSS/main/ElysiaSS.ps1'
@@ -56,7 +59,7 @@ try {
     $options.TempFiles = New-Object CodeDom.Compiler.TempFileCollection $tmp, $false
     foreach ($r in 'System', 'System.Core', 'System.Xml', 'System.Xml.Linq', 'System.Management', 'System.Net.Http', 'System.Web.Extensions', 'System.IO.Compression', 'System.Xaml') { [void]$options.ReferencedAssemblies.Add("$r.dll") }
     foreach ($r in 'WindowsBase', 'PresentationCore', 'PresentationFramework') { [void]$options.ReferencedAssemblies.Add("$wpf$r.dll") }
-    foreach ($d in @{ 'signatures.json' = $signatures; 'cheat-hashes.txt' = $empreintes; 'ui.xaml' = $fenetre }.GetEnumerator()) {
+    foreach ($d in @{ 'signatures.json' = $signatures; 'cheat-hashes.txt' = $empreintes; 'ui.xaml' = $fenetre; 'webhook.txt' = $webhook }.GetEnumerator()) {
         [IO.File]::WriteAllText("$tmp\$($d.Key)", $d.Value)
         [void]$options.EmbeddedResources.Add("$tmp\$($d.Key)")
     }
